@@ -1589,10 +1589,10 @@ func k8sWebhookRestServer(svcName string, port uint, clientAuth, debug bool) {
 			TLSConfig: &tls.Config{
 				Certificates: []tls.Certificate{pair},
 				MinVersion:   tls.VersionTLS13,
-				CurvePreferences: []tls.CurveID{
-					tls.CurveP256,
-					tls.X25519,
-				},
+				// CurvePreferences is intentionally left unset so that Go's
+				// defaults apply: hybrid post-quantum key exchange
+				// (X25519MLKEM768) is preferred when the client supports it,
+				// and the FIPS 140-3 module selects its own allowed curves.
 				CipherSuites: []uint16{
 					tls.TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384,
 					tls.TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384,
