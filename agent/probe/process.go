@@ -1017,7 +1017,9 @@ func (p *Probe) rootEscalationCheck_uidChange(proc *procInternal, c *procContain
 		return
 	}
 
+	p.lockProcMux() // minimum section lock
 	p.updateProcess(proc)
+	p.unlockProcMux()             // minimum section lock
 	if proc.ruid == parent.ruid { // no change by real user id
 		return
 	}
@@ -1027,9 +1029,8 @@ func (p *Probe) rootEscalationCheck_uidChange(proc *procInternal, c *procContain
 	// ruid_rebased >= uidMin  && euid == root
 	if (parent.ruid-c.userns.root) >= c.userns.uidMin && // valid user range
 		proc.ruid == c.userns.root { // user at root privilege level
+		p.lockProcMux()         // minimum section lock
 		p.updateProcess(parent) // obtain latest parent data
-
-		p.lockProcMux() // minimum section lock
 		_, _, notAuth := p.checkUserGroup_uidChange(parent, c)
 		p.unlockProcMux() // minimum section lock
 
@@ -1040,7 +1041,9 @@ func (p *Probe) rootEscalationCheck_uidChange(proc *procInternal, c *procContain
 						log.WithError(err).Debug("failed to read cmdline for parent proc")
 					}
 				} else {
+					p.lockProcMux() // minimum section lock
 					parent.cmds = cmds
+					p.unlockProcMux() // minimum section lock
 				}
 			}
 
@@ -1069,7 +1072,9 @@ func (p *Probe) rootEscalationCheck_uidChange(proc *procInternal, c *procContain
 								log.WithError(err).Debug("failed to read cmdline for grandparent proc")
 							}
 						} else {
+							p.lockProcMux() // minimum section lock
 							gp.cmds = cmds
+							p.unlockProcMux() // minimum section lock
 						}
 					}
 
