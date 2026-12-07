@@ -579,7 +579,13 @@ static void ssl_parser(dpi_packet_t *p)
                     return;
                 }
 
-                if (len < rec.len) return;
+                if (len < rec.len) {
+                    ptr -= 5;
+                    len += 5;
+                    w->seq = dpi_ptr_2_seq(p, ptr);
+                    dpi_set_asm_seq(p, w->seq);
+                    return;
+                }
 
                 switch (ssl_parse_v3(p, w, ptr, &rec)) {
                 case FORMAT_MATCH:
@@ -678,7 +684,13 @@ static void ssl_parser(dpi_packet_t *p)
                     return;
                 }
 
-                if (len < rec.len) return;
+                if (len < rec.len) {
+                    ptr -= 5;
+                    len += 5;
+                    w->seq = dpi_ptr_2_seq(p, ptr);
+                    dpi_set_asm_seq(p, w->seq);
+                    return;
+                }
 
                 switch (ssl_parse_v3(p, w, ptr, &rec)) {
                 case FORMAT_WRONG:
@@ -696,8 +708,15 @@ static void ssl_parser(dpi_packet_t *p)
             w->seq = dpi_ptr_2_seq(p, ptr);
             dpi_set_asm_seq(p, w->seq);
         } else {
+            w->seq = dpi_ptr_2_seq(p, ptr);
+            dpi_set_asm_seq(p, w->seq);
             return;
         }
+    }
+
+    if (len > 0) {
+        w->seq = dpi_ptr_2_seq(p, ptr);
+        dpi_set_asm_seq(p, w->seq);
     }
 }
 
