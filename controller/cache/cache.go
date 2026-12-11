@@ -287,6 +287,8 @@ func LeadChangeNotify(isLeader bool, leadAddr string) {
 		cacher.leaderElectedAt = time.Now()
 	}
 
+	userAuditLeadChange(isLeader)
+
 	if !isLeader {
 		return
 	}
@@ -2326,6 +2328,7 @@ func Init(ctx *Context, leader bool, leadAddr, restoredFedRole string) CacheInte
 
 func Close() {
 	atomic.StoreInt32(&exitingFlag, 1)
+	UserAuditShutdown()
 }
 
 func CacheEvent(ev share.TLogEvent, msg string) error {

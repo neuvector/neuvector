@@ -177,6 +177,7 @@ const CLUSKvRestoreKey string = CLUSStateStore + "kv_restore"
 const CLUSExpiredTokenStore string = CLUSStateStore + "expired_token/"
 const CLUSImportStore string = CLUSStateStore + "import/"
 const CLUSNextKeyRotationTSKey string = CLUSStateStore + "next_key_rotation_ts"
+const CLUSUserAuditKey string = CLUSStateStore + "user_audit" // users as last reported by the user change audit; not watched
 const CLUSConfigSecretPatternsKey string = CLUSConfigCustomRuleStore + "secret_patterns"
 
 func CLUSExpiredTokenKey(token string) string {
@@ -1501,6 +1502,10 @@ const (
 	CLUSEvDEKSeedUnavailable         // dekSeed unavailable (most likely because of RBAC neuvector-binding-secret-controller)
 	CLUSEvReEncryptWithDEK           // re-encrypt sensitive data in backup files with variant DEK
 	CLUSEvEncryptionSecretSet        // neuvector-store-secret secret is set
+	CLUSEvAuthUserCreated            // a user record appeared in the cluster store (by any writer, REST API or direct KV write)
+	CLUSEvAuthUserDeleted            // a user record was removed from the cluster store
+	CLUSEvAuthUserRoleChanged        // a user's role or permissions changed in the cluster store
+	CLUSEvAuthUserPwdChanged         // a user's password hash changed in the cluster store
 )
 
 const (

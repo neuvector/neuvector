@@ -1112,6 +1112,12 @@ func main() {
 	// Sync follows the lead so must be after leadChangeHandler registered.
 	cache.SyncInit(isNewCluster)
 
+	// Start the user change audit if this controller is already the leader. The audit compares the
+	// users with what was last reported, so it has to be ready before the object store watcher
+	// below replays the existing users. A controller that becomes the leader later is started from
+	// the lead change notification.
+	cache.UserAuditInit()
+
 	cluster.RegisterStoreWatcher(share.CLUSObjectStore, cache.ObjectUpdateHandler, false)
 	cluster.RegisterStateWatcher(cache.ClusterMemberStateUpdateHandler)
 	cluster.RegisterStoreWatcher(share.CLUSScannerStore, cache.ScannerUpdateHandler, false)
