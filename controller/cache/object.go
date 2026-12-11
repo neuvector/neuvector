@@ -1733,6 +1733,8 @@ func configUpdate(nType cluster.ClusterNotifyType, key string, value []byte, mod
 		domainConfigUpdate(nType, key, value)
 	case share.CFGEndpointUserRole:
 		userRoleConfigUpdate(nType, key, value)
+	case share.CFGEndpointUser:
+		userAuditConfigUpdate(nType, key, value, modifyIdx)
 	case share.CFGEndpointPwdProfile:
 		pwdProfileConfigUpdate(nType, key, value)
 	case share.CFGEndpointQuerySession:

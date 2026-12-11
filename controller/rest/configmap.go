@@ -771,6 +771,18 @@ func handleusercfg(yaml_data []byte, load bool, skip *bool, context *configMapHa
 			newuser = false
 		}
 
+		// A reload of the ConfigMap must not churn the stored hash when the password itself is
+		// unchanged: HashPassword picks a fresh random salt every time, so the rewritten hash
+		// would differ although the password is the same, and the change would show up as a
+		// password change (and a reset time update) although nothing was reset. Keep the stored
+		// hash when it verifies against the ConfigMap password.
+		pwdUnchanged := false
+		if !newuser && common.IsSaltedPasswordHash(user.PasswordHash) {
+			if expected, err := getExpectedPwdHash(username, ruser.Password, user.PasswordHash); err == nil {
+				pwdUnchanged = expected == user.PasswordHash
+			}
+		}
+
 		newSaltedPwdHash, err := common.HashPassword(ruser.Password, nil)
 		if err != nil {
 			log.WithFields(log.Fields{"create": ruser.Fullname}).Error(err)
@@ -781,7 +793,7 @@ func handleusercfg(yaml_data []byte, load bool, skip *bool, context *configMapHa
 			log.WithFields(log.Fields{"create": ruser.Fullname}).Error(e)
 			badPwdUsers = append(badPwdUsers, username)
 			continue
-		} else {
+		} else if !pwdUnchanged {
 			if pwdHistoryToKeep <= 1 { // because user.PasswordHash remembers one password hash
 				user.PwdHashHistory = nil
 			} else {
@@ -791,10 +803,12 @@ func handleusercfg(yaml_data []byte, load bool, skip *bool, context *configMapHa
 				}
 			}
 		}
-		user.PasswordHash = newSaltedPwdHash
+		if !pwdUnchanged {
+			user.PasswordHash = newSaltedPwdHash
+			user.PwdResetTime = time.Now().UTC()
+		}
 		user.FailedLoginCount = 0
 		user.BlockLoginSince = time.Time{}
-		user.PwdResetTime = time.Now().UTC()
 
 		if ruser.EMail != "" {
 			user.EMail = ruser.EMail
