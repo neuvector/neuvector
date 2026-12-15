@@ -1361,10 +1361,9 @@ func storeUpdateCallback(idx uint64, store string, data interface{}) {
 	toDelete := compareStoreKeys(cache, kvs)
 
 	for _, key := range toDelete {
-		// Carry the revision of the value that was deleted: watchers that order updates by
-		// revision can tell a current deletion from a late one delivered after the key was
-		// re-created. The revision of the deletion itself is not available here.
-		rev := cache[key]
+		// Carry the watch snapshot revision so deletions are ordered after earlier
+		// values, including revisions that this watcher did not observe.
+		rev := idx
 		delete(cache, key)
 
 		for _, watcher := range watchers {
