@@ -152,6 +152,16 @@ func (s *fakeAuditStore) current() (map[string]userAuditCurrentUser, map[string]
 	return users, unparsable, nil
 }
 
+func (s *fakeAuditStore) userRev(name string) (uint64, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.calls = append(s.calls, "userRev:"+name)
+	if u, ok := s.users[name]; ok {
+		return u.rev, nil
+	}
+	return 0, cluster.ErrKeyNotFound
+}
+
 func (s *fakeAuditStore) save(data, prev []byte) error {
 	if hook := s.onSave; hook != nil {
 		hook(s)
@@ -830,6 +840,7 @@ func TestUserAuditChangesDuringReconcileAreApplied(t *testing.T) {
 	stale.Role = "reader"
 	store.onCurrent = func() {
 		// made after the users were read, so not in the comparison
+		store.setUser(mallory, nextRev())
 		put(t, tr, cluster.ClusterNotifyAdd, mallory)
 		// delivered late: older than what was read
 		b, _ := json.Marshal(&stale)
@@ -840,6 +851,34 @@ func TestUserAuditChangesDuringReconcileAreApplied(t *testing.T) {
 	got := expectEvents(t, c, share.CLUSEvAuthUserCreated)
 	if strings.Contains(got[0].msg, "found when") {
 		t.Errorf("seen as it happened, so must not be described as found later: %q", got[0].msg)
+	}
+}
+
+// A pending modification for a user that was deleted before current() reads it must not emit
+// a false User.Created event or restore the user to the audit record.
+func TestUserAuditPendingModificationForDeletedUserIgnored(t *testing.T) {
+	admin := testUser("admin", "admin", testSaltedHash)
+	bob := testUser("bob", "reader", testSaltedHash2)
+	store := newFakeAuditStore()
+	store.snapshot = snapshotOf(t, admin, bob)
+	store.setUser(admin, nextRev())
+	// bob was in the snapshot, but is deleted from the store before current() runs
+
+	tr, c := newRawTracker(store)
+	bobModified := *bob
+	bobModified.Role = "admin"
+	store.onCurrent = func() {
+		// A late modification arrives while reconcile is in progress
+		put(t, tr, cluster.ClusterNotifyModify, &bobModified)
+	}
+	startLeader(t, tr)
+
+	// Reconcile diff should report bob deleted
+	expectEvents(t, c, share.CLUSEvAuthUserDeleted)
+
+	// Bob must NOT be restored to reported users, and no UserCreated event emitted
+	if _, ok := tr.reported["bob"]; ok {
+		t.Fatal("bob should not be present in reported state after deletion")
 	}
 }
 

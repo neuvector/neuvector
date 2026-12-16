@@ -218,6 +218,8 @@ type userAuditStore interface {
 	// error: it is listed in unparsable, so that it is not mistaken for a deleted user. A read
 	// error is returned as an error: an empty map must never mean "could not read".
 	current() (users map[string]userAuditCurrentUser, unparsable map[string]bool, err error)
+	// userRev returns the current revision of a single user in the store, or ErrKeyNotFound.
+	userRev(name string) (uint64, error)
 }
 
 // clusterUserAuditStore is the real store. The three calls it makes are fields so that its
@@ -293,6 +295,11 @@ func (s clusterUserAuditStore) current() (map[string]userAuditCurrentUser, map[s
 		users[name] = userAuditCurrentUser{state: newUserAuditState(&u), rev: rev}
 	}
 	return users, unparsable, nil
+}
+
+func (s clusterUserAuditStore) userRev(name string) (uint64, error) {
+	_, rev, err := s.getRev(share.CLUSUserKey(url.QueryEscape(name)))
+	return rev, err
 }
 
 // --- events
@@ -609,9 +616,39 @@ func (t *userAuditTracker) reconcileOnce(term uint64) error {
 	t.active = true
 
 	// Changes seen while this was in progress; stale ones are filtered by their revision.
+	// If a pending add/modify refers to a user that was absent during current(), verify that the
+	// user still exists in the store before applying it, so a user deleted before current()
+	// does not produce a false User.Created event.
 	pending := t.pending
 	t.pending = make(map[string]userAuditPending)
+
+	// Identify pending creates/modifications for users not found in current() to check outside the lock.
+	var toCheck []string
 	for name, p := range pending {
+		if (p.nType == cluster.ClusterNotifyAdd || p.nType == cluster.ClusterNotifyModify) && users[name].rev == 0 {
+			toCheck = append(toCheck, name)
+		}
+	}
+
+	var absentDeleted map[string]bool
+	if len(toCheck) > 0 {
+		t.mutex.Unlock()
+		absentDeleted = make(map[string]bool)
+		for _, name := range toCheck {
+			if _, err := t.store.userRev(name); errors.Is(err, cluster.ErrKeyNotFound) {
+				absentDeleted[name] = true
+			}
+		}
+		t.mutex.Lock()
+		if t.staleLocked(term) {
+			return errUserAuditStaleTerm
+		}
+	}
+
+	for name, p := range pending {
+		if absentDeleted[name] {
+			continue
+		}
 		t.applyLocked(p.nType, name, p.value, p.idx)
 	}
 	return nil
