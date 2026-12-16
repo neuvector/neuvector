@@ -3,8 +3,10 @@ package probe
 import (
 	"encoding/json"
 	"io"
+	"math"
 	"os"
 	"testing"
+	"time"
 
 	"github.com/neuvector/neuvector/share"
 	"github.com/neuvector/neuvector/share/container"
@@ -325,6 +327,35 @@ func TestHandleProcForkSidInheritance(t *testing.T) {
 			assert.Equal(t, c.wantSid, child.sid)
 		})
 	}
+}
+
+// The uid-change check updates a process record that the netlink handler reads under procMux.
+// Run with -race: the detector reports the race if the check writes the record without the lock.
+func TestUidChangeCheckRace(t *testing.T) {
+	global.RT = &dummyRTDriver{cmd: "runc"}
+	global.SYS = system.NewSystemTools()
+
+	p := &Probe{pidProcMap: make(map[int]*procInternal)}
+	parent := &procInternal{pid: os.Getppid(), ppid: 1, ruid: -1, name: "sh"}
+	proc := &procInternal{pid: os.Getpid(), ppid: parent.pid, ruid: -2}
+	p.pidProcMap[parent.pid] = parent
+	p.pidProcMap[proc.pid] = proc
+	// A very large uidMin stops the check after the first updateProcess.
+	c := &procContainer{userns: &userNs{uidMin: math.MaxInt32}}
+
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		p.rootEscalationCheck_uidChange(proc, c)
+	}()
+
+	// Read the record after the check wrote it.
+	// Do not wait on done first: it would order the accesses.
+	time.Sleep(300 * time.Millisecond)
+	p.lockProcMux()
+	p.isSuspiciousProcess(proc, "test")
+	p.unlockProcMux()
+	<-done
 }
 
 func TestRedactedCmds(t *testing.T) {
