@@ -19,6 +19,9 @@ jobs:
           sudo apt update && sudo apt install -y libpcre3-dev
       - run: |
           make test
+      - name: Race test for agent/probe
+        run: |
+          go test -race -count=1 ./agent/probe/
   golangci-lint:
     runs-on: ubuntu-24.04 # libpcre3-dev is not available on ubuntu 26.04
     steps:
