@@ -280,11 +280,24 @@ func ScannerChangeNotify(isScanner bool) {
 func LeadChangeNotify(isLeader bool, leadAddr string) {
 	log.WithFields(log.Fields{"isLeader": isLeader, "leadAddr": leadAddr}).Info()
 
+	// The user audit tracker and the cache leadership flag must not disagree for long:
+	// CacheEvent only raises events while the cache reports a leader. On demotion, stop the
+	// tracker before the flag is cleared, so an event that is already being raised is not
+	// silently dropped; on promotion, set the flag before the tracker starts reporting, so
+	// the first events it raises are not dropped either.
+	if !isLeader {
+		userAuditLeadChange(isLeader)
+	}
+
 	cacher.isLeader = isLeader
 	cacher.leadAddr = leadAddr
 
 	if leadAddr != "" {
 		cacher.leaderElectedAt = time.Now()
+	}
+
+	if isLeader {
+		userAuditLeadChange(isLeader)
 	}
 
 	if !isLeader {
@@ -2326,6 +2339,7 @@ func Init(ctx *Context, leader bool, leadAddr, restoredFedRole string) CacheInte
 
 func Close() {
 	atomic.StoreInt32(&exitingFlag, 1)
+	UserAuditShutdown()
 }
 
 func CacheEvent(ev share.TLogEvent, msg string) error {
@@ -2339,6 +2353,7 @@ func CacheEvent(ev share.TLogEvent, msg string) error {
 		}
 		if appendErr := cctx.EvQueue.Append(&eventLog); appendErr != nil {
 			log.WithFields(log.Fields{"err": appendErr}).Warn("failed to append cache event")
+			return appendErr
 		}
 		if ev == share.CLUSEvK8sNvRBAC {
 			cctx.EvQueue.Flush()

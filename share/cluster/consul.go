@@ -1361,10 +1361,13 @@ func storeUpdateCallback(idx uint64, store string, data interface{}) {
 	toDelete := compareStoreKeys(cache, kvs)
 
 	for _, key := range toDelete {
+		// Carry the watch snapshot revision so deletions are ordered after earlier
+		// values, including revisions that this watcher did not observe.
+		rev := idx
 		delete(cache, key)
 
 		for _, watcher := range watchers {
-			watcher(ClusterNotifyDelete, key, nil, 0)
+			watcher(ClusterNotifyDelete, key, nil, rev)
 		}
 	}
 }
