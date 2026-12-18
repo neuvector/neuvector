@@ -358,7 +358,7 @@ func isUnresolvedField(s string) bool {
 
 func parseJarManifestFile(path string, rc io.Reader, parsingCaps *share.ParsingCaps) (*AppPackage, error) {
 	var vendorId, version, title, symName, autoModName string
-	var vendorSet, titleSet bool
+	var vendorSet, titleSet, mainSectionEnded bool
 	var lineCount int
 
 	scanner := bufio.NewScanner(rc)
@@ -367,6 +367,7 @@ func parseJarManifestFile(path string, rc io.Reader, parsingCaps *share.ParsingC
 
 		if len(line) == 0 && lineCount > 0 {
 			// if we reach an empty line, the first section is done
+			mainSectionEnded = true
 			break
 		}
 		if !strings.HasPrefix(line, " ") {
@@ -451,9 +452,15 @@ func parseJarManifestFile(path string, rc io.Reader, parsingCaps *share.ParsingC
 		title = "spring-boot"
 	}
 
-	// Suppress incomplete entries as we can't use them later.
 	if title == "" || title == "jar" || version == "" {
-		return nil, errors.New("Missing title or version")
+		if !mainSectionEnded {
+			return nil, errors.New("Missing title or version")
+		}
+		legacyTitle, legacyVersion, ok := parseLegacyNamedSection(scanner, javaMnfstMaxLines-lineCount)
+		if !ok {
+			return nil, errors.New("Missing title or version")
+		}
+		title, version = legacyTitle, legacyVersion
 	}
 
 	pkg := AppPackage{
@@ -464,6 +471,45 @@ func parseJarManifestFile(path string, rc io.Reader, parsingCaps *share.ParsingC
 	}
 
 	return &pkg, nil
+}
+
+// Some legacy JARs have no pom.properties and put their build info in a
+// per-package named section instead of the main manifest section. Take the
+// last path segment of that section as a short package name: it rides the
+// existing "jar:" vendor fallback and matches the vendor:artifact DB rules
+// that LoadAppVulsTb also indexes under jar:artifact for jars without a pom.
+func parseLegacyNamedSection(scanner *bufio.Scanner, remainingLines int) (title, version string, ok bool) {
+	sectionStart := true
+	var name string
+	var hasTitle bool
+	for ; remainingLines > 0 && scanner.Scan(); remainingLines-- {
+		line := scanner.Text()
+		switch {
+		case line == "":
+			sectionStart, name, hasTitle, version = true, "", false, ""
+		case sectionStart:
+			sectionStart = false
+			if n, found := strings.CutPrefix(line, "Name: "); found {
+				name = n
+			} else {
+				name = ""
+			}
+		case name != "" && strings.HasPrefix(line, javaMnfstImplTitle):
+			hasTitle = true
+		case name != "" && strings.HasPrefix(line, javaMnfstImplVersion):
+			// the value also carries a build number and date, e.g. "1.4 1855 April 22 2006"
+			if fields := strings.Fields(strings.TrimPrefix(line, javaMnfstImplVersion)); len(fields) > 0 {
+				version = fields[0]
+			}
+		}
+		if hasTitle && version != "" {
+			if i := strings.LastIndexByte(name, '/'); i >= 0 {
+				name = name[i+1:]
+			}
+			return name, version, true
+		}
+	}
+	return "", "", false
 }
 
 func (s *ScanApps) parseJarPackage(r *zip.Reader, origJar, filename, fullpath string, depth int, dedup utils.Set) {
