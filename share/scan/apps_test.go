@@ -361,6 +361,38 @@ Multi-Release: true
 	}
 }
 
+func TestParseJarManifestFileLegacyNamedSection(t *testing.T) {
+	const main = "Manifest-Version: 1.0\nAnt-Version: Apache Ant 1.6.5\nCreated-By: 1.4.2_08-b03 (Sun Microsystems Inc.)\n"
+	const axisSection = "Name: org/apache/axis\n"
+	const axisTitle = "Implementation-Title: Apache Axis\n"
+	const axisVersion = "Implementation-Version: 1.4 1855 April 22 2006\n"
+	const axis = axisSection + axisTitle + axisVersion + "Implementation-Vendor: Apache Web Services\n"
+
+	for _, tt := range []struct {
+		name, manifest, module, version string
+	}{
+		{"Axis 1.4", main + "\n" + axis, "jar:axis", "1.4"},
+		{"Axis after another section", main + "\nName: unrelated\n\n" + axis, "jar:axis", "1.4"},
+		{"different Axis build", main + "\n" + axisSection + axisTitle + "Implementation-Version: 1.4.1 2000 Jan 1 2007\n", "jar:axis", "1.4.1"},
+		{"different legacy package", main + "\nName: com/example/widget\nImplementation-Title: Widget\nImplementation-Version: 2.3\n", "jar:widget", "2.3"},
+		{"metadata split across sections", main + "\n" + axisSection + axisTitle + "\nName: unrelated\n" + axisVersion, "", ""},
+		{"no Name header", main + "\n" + axisTitle + axisVersion, "", ""},
+		{"prefer recognized main section", main + "Implementation-Title: Other\nImplementation-Version: 2.0\n\n" + axis, "jar:Other", "2.0"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			pkg, err := parseJarManifestFile("", strings.NewReader(tt.manifest), nil)
+			if tt.module == "" {
+				require.Error(t, err)
+				require.Nil(t, pkg)
+				return
+			}
+			require.NoError(t, err)
+			require.Equal(t, tt.module, pkg.ModuleName)
+			require.Equal(t, tt.version, pkg.Version)
+		})
+	}
+}
+
 func TestParseJarManifestFileGateAutomaticModuleName(t *testing.T) {
 	manifest := `
 Manifest-Version: 1.0

@@ -118,7 +118,7 @@ func NewGRPCServerTCP(endpoint string) (*GRPCServer, error) {
 		},
 		RequireClientCert: true,
 		VerificationType:  advancedtls.CertVerification,
-		MinTLSVersion:     tls.VersionTLS11,
+		MinTLSVersion:     tls.VersionTLS12,
 		MaxTLSVersion:     tls.VersionTLS13,
 		CipherSuites:      utils.GetSupportedTLSCipherSuites(),
 	}
@@ -336,7 +336,7 @@ func newGRPCClientTCP(ctx context.Context, key, endpoint string, cb GRPCCallback
 			return nil, nil
 		},
 		VerificationType: advancedtls.CertVerification, // Custom check is performed in VerifyPeer().
-		MinTLSVersion:    tls.VersionTLS11,
+		MinTLSVersion:    tls.VersionTLS12,
 		MaxTLSVersion:    tls.VersionTLS13,
 		CipherSuites:     utils.GetSupportedTLSCipherSuites(),
 	}

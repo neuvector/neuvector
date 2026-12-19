@@ -358,7 +358,7 @@ func isUnresolvedField(s string) bool {
 
 func parseJarManifestFile(path string, rc io.Reader, parsingCaps *share.ParsingCaps) (*AppPackage, error) {
 	var vendorId, version, title, symName, autoModName string
-	var vendorSet, titleSet bool
+	var vendorSet, titleSet, mainSectionEnded bool
 	var lineCount int
 
 	scanner := bufio.NewScanner(rc)
@@ -367,6 +367,7 @@ func parseJarManifestFile(path string, rc io.Reader, parsingCaps *share.ParsingC
 
 		if len(line) == 0 && lineCount > 0 {
 			// if we reach an empty line, the first section is done
+			mainSectionEnded = true
 			break
 		}
 		if !strings.HasPrefix(line, " ") {
@@ -451,9 +452,15 @@ func parseJarManifestFile(path string, rc io.Reader, parsingCaps *share.ParsingC
 		title = "spring-boot"
 	}
 
-	// Suppress incomplete entries as we can't use them later.
 	if title == "" || title == "jar" || version == "" {
-		return nil, errors.New("Missing title or version")
+		if !mainSectionEnded {
+			return nil, errors.New("Missing title or version")
+		}
+		legacyTitle, legacyVersion, ok := parseLegacyNamedSection(scanner, javaMnfstMaxLines-lineCount)
+		if !ok {
+			return nil, errors.New("Missing title or version")
+		}
+		title, version = legacyTitle, legacyVersion
 	}
 
 	pkg := AppPackage{
@@ -464,6 +471,45 @@ func parseJarManifestFile(path string, rc io.Reader, parsingCaps *share.ParsingC
 	}
 
 	return &pkg, nil
+}
+
+// Some legacy JARs have no pom.properties and put their build info in a
+// per-package named section instead of the main manifest section. Take the
+// last path segment of that section as a short package name: it rides the
+// existing "jar:" vendor fallback and matches the vendor:artifact DB rules
+// that LoadAppVulsTb also indexes under jar:artifact for jars without a pom.
+func parseLegacyNamedSection(scanner *bufio.Scanner, remainingLines int) (title, version string, ok bool) {
+	sectionStart := true
+	var name string
+	var hasTitle bool
+	for ; remainingLines > 0 && scanner.Scan(); remainingLines-- {
+		line := scanner.Text()
+		switch {
+		case line == "":
+			sectionStart, name, hasTitle, version = true, "", false, ""
+		case sectionStart:
+			sectionStart = false
+			if n, found := strings.CutPrefix(line, "Name: "); found {
+				name = n
+			} else {
+				name = ""
+			}
+		case name != "" && strings.HasPrefix(line, javaMnfstImplTitle):
+			hasTitle = true
+		case name != "" && strings.HasPrefix(line, javaMnfstImplVersion):
+			// the value also carries a build number and date, e.g. "1.4 1855 April 22 2006"
+			if fields := strings.Fields(strings.TrimPrefix(line, javaMnfstImplVersion)); len(fields) > 0 {
+				version = fields[0]
+			}
+		}
+		if hasTitle && version != "" {
+			if i := strings.LastIndexByte(name, '/'); i >= 0 {
+				name = name[i+1:]
+			}
+			return name, version, true
+		}
+	}
+	return "", "", false
 }
 
 func (s *ScanApps) parseJarPackage(r *zip.Reader, origJar, filename, fullpath string, depth int, dedup utils.Set) {
@@ -480,6 +526,7 @@ func (s *ScanApps) parseJarPackage(r *zip.Reader, origJar, filename, fullpath st
 		path = origJar + ":" + filename
 	}
 	pkgs := make(map[string][]AppPackage)
+	var mnfstPkgs []AppPackage
 	for _, f := range r.File {
 		if f.FileInfo().IsDir() {
 			continue
@@ -568,25 +615,54 @@ func (s *ScanApps) parseJarPackage(r *zip.Reader, origJar, filename, fullpath st
 				continue
 			}
 
+			// Defer adding the MANIFEST.MF entry until all pom.properties files
+			// of this jar have been read; see isManifestCoveredByPom.
 			if pkg, err := parseJarManifestFile(path, rc, s.parsingCaps); err == nil {
-				key := fmt.Sprintf("%s-%s-%s", pkg.FileName, pkg.ModuleName, pkg.Version)
-				if !dedup.Contains(key) {
-					dedup.Add(key)
-					if _, ok := pkgs[path]; !ok {
-						pkgs[path] = []AppPackage{*pkg}
-					} else {
-						pkgs[path] = append(pkgs[path], *pkg)
-					}
-				}
+				mnfstPkgs = append(mnfstPkgs, *pkg)
 			}
 
 			rc.Close()
 		}
 	}
 
+	pomPkgs := pkgs[path]
+	for _, pkg := range mnfstPkgs {
+		if isManifestCoveredByPom(&pkg, pomPkgs) {
+			continue
+		}
+		key := fmt.Sprintf("%s-%s-%s", pkg.FileName, pkg.ModuleName, pkg.Version)
+		if !dedup.Contains(key) {
+			dedup.Add(key)
+			pkgs[path] = append(pkgs[path], pkg)
+		}
+	}
+
 	for filename, pkg := range pkgs {
 		s.pkgs[filename] = pkg
 	}
+}
+
+// isManifestCoveredByPom reports whether a MANIFEST.MF package that fell back
+// to the generic "jar:<title>" name describes an artifact already identified by
+// a pom.properties file in the same jar (the title equals a pom artifactId).
+//
+// pom.properties gives the exact groupId:artifactId. The "jar:<title>" fallback
+// is ambiguous and can collide with the "jar:<artifactId>" keys the scanner adds
+// to the vulnerability DB for unrelated modules, including other ecosystems
+// (for example "python:mcp" also becomes "jar:mcp"). Such a manifest entry is
+// redundant when the pom.properties entry exists, so it is dropped. Manifest
+// entries with a resolved vendor are always kept.
+func isManifestCoveredByPom(mnfst *AppPackage, pomPkgs []AppPackage) bool {
+	title, found := strings.CutPrefix(mnfst.ModuleName, "jar:")
+	if !found || title == "" {
+		return false
+	}
+	for _, p := range pomPkgs {
+		if i := strings.LastIndex(p.ModuleName, ":"); i >= 0 && p.ModuleName[i+1:] == title {
+			return true
+		}
+	}
+	return false
 }
 
 func isPython(filename string) bool {
