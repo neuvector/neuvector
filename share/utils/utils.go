@@ -959,14 +959,10 @@ func (f *LogFormatter) Format(entry *log.Entry) ([]byte, error) {
 // When using `nmap -sV --script ssl-enum-ciphers` to check cipher suites, ECDHE will not be detected.
 // This is because of a golang issue fixed in 1.20: https://github.com/golang/go/issues/49126
 func GetSupportedTLSCipherSuites() []uint16 {
+	// Only FIPS 140-3 approved suites: ECDHE key exchange with AES-GCM.
 	return []uint16{
-		tls.TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305,
-		tls.TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305,
 		tls.TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384,
 		tls.TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384,
-		// tls.TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA, // Obsolete: SEED + 128+256 Bit CBC cipher
-		// tls.TLS_ECDHE_ECDSA_WITH_AES_256_CBC_SHA, // Obsolete: SEED + 128+256 Bit CBC cipher
-		tls.TLS_RSA_WITH_AES_256_GCM_SHA384,
 	}
 }
 
