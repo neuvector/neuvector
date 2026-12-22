@@ -26,8 +26,8 @@ var (
 	// MaxVersion is a special package version which is always sorted last
 	MaxVersion = Version{version: "#MAXV#"}
 
-	versionAllowedSymbols  = []rune{'.', '-', '+', '~', ':', '_'}
-	revisionAllowedSymbols = []rune{'.', '+', '~', '_'}
+	versionAllowedSymbols  = []rune{'.', '-', '+', '~', ':', '_', '^'}
+	revisionAllowedSymbols = []rune{'.', '+', '~', '_', '^'}
 )
 
 // NewVersion function parses a string into a Version struct which can be compared

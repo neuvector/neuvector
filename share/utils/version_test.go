@@ -140,3 +140,29 @@ func TestVersion(t *testing.T) {
 		}
 	}
 }
+
+func TestVersionAcceptsCaret(t *testing.T) {
+	cases := []string{
+		"1.0^git1-1.hum1",           // version
+		"0.10.0^124.gabcdef-1.el10", // version, with .el
+		"1:2.0^20240101-3.el10_1",   // version, with epoch
+		"1.0-1^git2.hum1",           // revision
+		"1.0-1.el10^1",              // el suffix
+	}
+	for _, s := range cases {
+		v, err := NewVersion(s)
+		if err != nil {
+			t.Errorf("NewVersion(%q): %s", s, err)
+			continue
+		}
+		if v.String() != s {
+			t.Errorf("NewVersion(%q).String() = %q", s, v.String())
+		}
+	}
+
+	for _, s := range []string{"1.0$1-1", "1.0-1$2", "1.0-1.el10$"} {
+		if _, err := NewVersion(s); err == nil {
+			t.Errorf("NewVersion(%q) should reject $", s)
+		}
+	}
+}
