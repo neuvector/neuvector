@@ -2380,30 +2380,49 @@ func (m clusterHelper) DeleteRegistryImageSummaryAndReport(name, id, fedRole str
 	return nil
 }
 
+// reportSaveBackoff is the sleep between attempts to save a report and its
+// summary; len+1 attempts in total. The registry caller holds its state lock,
+// so it stays short.
+var reportSaveBackoff = []time.Duration{time.Second, 2 * time.Second}
+
+// reportSleep is overridden in unit tests.
+var reportSleep = time.Sleep
+
+// putRegistryImageSummaryAndReportOnce writes the report (chunks, then pointer)
+// and then the summary. The summary goes last so a reader that sees the new
+// summary always finds the committed report.
+func (m clusterHelper) putRegistryImageSummaryAndReportOnce(dataKey, stateKey string, zbRpt, vSum []byte) error {
+	if err := putReport(dataKey, zbRpt); err != nil {
+		return err
+	}
+	return kvPut(stateKey, vSum)
+}
+
 func (m clusterHelper) PutRegistryImageSummaryAndReport(name, id, fedRole string, sum *share.CLUSRegistryImageSummary, report *share.CLUSScanReport) error {
-	dataKey := share.CLUSRegistryImageDataKey(name, id)
 	var buf bytes.Buffer
 	enc := gob.NewEncoder(&buf)
 	if err := enc.Encode(report); err != nil {
 		return fmt.Errorf("failed to encode scan report: %w", err)
 	}
 	zbRpt := utils.GzipBytes(buf.Bytes())
-
-	// The report can exceed Consul's per-value limit, so store it via putReport
-	// (single value, or chunked under a generation with an atomic manifest Put).
-	// Write the report before the summary: a reader that later sees the
-	// "scan finished" summary will then always find a complete, committed report.
-	if err := putReport(dataKey, zbRpt); err != nil {
-		return fmt.Errorf("failed to store scan report: %w", err)
-	}
-
-	stateKey := share.CLUSRegistryImageStateKey(name, id)
 	vSum, err := json.Marshal(sum)
 	if err != nil {
 		return err
 	}
-	if err := cluster.Put(stateKey, vSum); err != nil {
-		return err
+
+	// Each step is a single-key write, with no transaction: a failed attempt
+	// leaves the previous report readable, so the whole sequence is retried.
+	dataKey := share.CLUSRegistryImageDataKey(name, id)
+	stateKey := share.CLUSRegistryImageStateKey(name, id)
+	for i := 0; ; i++ {
+		if err = m.putRegistryImageSummaryAndReportOnce(dataKey, stateKey, zbRpt, vSum); err == nil {
+			break
+		}
+		if i >= len(reportSaveBackoff) {
+			return fmt.Errorf("failed to store scan report: %w", err)
+		}
+		log.WithFields(log.Fields{"key": dataKey, "attempt": i + 1, "error": err}).Warn("failed to store scan report, retrying")
+		reportSleep(reportSaveBackoff[i])
 	}
 
 	if fedRole == api.FedRoleMaster {
