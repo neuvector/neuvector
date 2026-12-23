@@ -2345,21 +2345,13 @@ func (m clusterHelper) UpdateFedScanDataRevisions(regOp, scanDataOp, regName, id
 }
 
 func (m clusterHelper) DeleteRegistryImageSummaryAndReport(name, id, fedRole string) error {
-	txn := cluster.Transact()
-	defer txn.Close()
-
-	txn.Delete(share.CLUSRegistryImageStateKey(name, id))
-
-	if ok, err := txn.Apply(); err != nil {
-		return err
-	} else if !ok {
-		return common.ErrAtomicWriteFail
-	}
-
-	// The report may be chunked under the data key; delete the base key and all
-	// of its generation/chunk sub-keys.
+	// Delete the report (and its chunks) first. If that fails, the summary stays,
+	// so the next cleanup selects the image again instead of leaking the report.
 	if err := deleteReport(share.CLUSRegistryImageDataKey(name, id)); err != nil {
-		log.WithError(err).Warn("failed to delete registry image report")
+		return err
+	}
+	if err := kvDelete(share.CLUSRegistryImageStateKey(name, id)); err != nil {
+		return err
 	}
 
 	if fedRole == api.FedRoleMaster {

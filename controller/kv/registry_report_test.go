@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -123,4 +124,64 @@ func TestPutSummaryAndReportWritesSummaryLast(t *testing.T) {
 	assert.Equal(t, stateKey, order[len(order)-1])
 	assert.Equal(t, dataKey, order[len(order)-2], "pointer must be written right before the summary")
 	assert.Equal(t, report.Repository, decodeStoredReport(t, dataKey).Repository)
+}
+
+func TestDeleteSummaryAndReportKeepsSummaryWhenReportDeleteFails(t *testing.T) {
+	store := withMemKV(t, 64)
+	dataKey := share.CLUSRegistryImageDataKey(testRegName, testImageID)
+	stateKey := share.CLUSRegistryImageStateKey(testRegName, testImageID)
+	require.NoError(t, putReport(dataKey, fakeGz(500)))
+	store[stateKey] = []byte(`{"status":"finished"}`)
+
+	kvDeleteTree = func(prefix string) error { return errors.New("down") }
+
+	require.Error(t, clusterHelper{}.DeleteRegistryImageSummaryAndReport(testRegName, testImageID, ""))
+	assert.Contains(t, store, stateKey, "the summary must stay so cleanup selects the image again")
+}
+
+func TestDeleteSummaryAndReportDeletesBoth(t *testing.T) {
+	store := withMemKV(t, 64)
+	dataKey := share.CLUSRegistryImageDataKey(testRegName, testImageID)
+	stateKey := share.CLUSRegistryImageStateKey(testRegName, testImageID)
+	require.NoError(t, putReport(dataKey, fakeGz(500)))
+	require.NoError(t, putReport(dataKey+"2", fakeGz(500)))
+	store[stateKey] = []byte(`{"status":"finished"}`)
+
+	require.NoError(t, clusterHelper{}.DeleteRegistryImageSummaryAndReport(testRegName, testImageID, ""))
+	for _, k := range storeKeys(store) {
+		assert.True(t, strings.HasPrefix(k, dataKey+"2"), "unexpected key left: %s", k)
+	}
+}
+
+func TestRollbackRestoredReport(t *testing.T) {
+	dataKey := share.CLUSRegistryImageDataKey(testRegName, testImageID)
+	stateKey := share.CLUSRegistryImageStateKey(testRegName, testImageID)
+
+	t.Run("summary committed despite the error", func(t *testing.T) {
+		store := withMemKV(t, 64)
+		require.NoError(t, putReport(dataKey, fakeGz(500)))
+		store[stateKey] = []byte(`{"status":"finished"}`)
+
+		rollbackRestoredReport(dataKey, stateKey)
+		_, err := getReport(dataKey)
+		assert.NoError(t, err, "a committed summary must keep its report")
+	})
+	t.Run("summary absent", func(t *testing.T) {
+		store := withMemKV(t, 64)
+		require.NoError(t, putReport(dataKey, fakeGz(500)))
+
+		rollbackRestoredReport(dataKey, stateKey)
+		assert.Empty(t, storeKeys(store))
+	})
+	t.Run("summary state unknown", func(t *testing.T) {
+		withMemKV(t, 64)
+		require.NoError(t, putReport(dataKey, fakeGz(500)))
+		memGet := kvGet
+		kvGet = func(key string) ([]byte, error) { return nil, errors.New("down") }
+
+		rollbackRestoredReport(dataKey, stateKey)
+		kvGet = memGet
+		_, err := getReport(dataKey)
+		assert.NoError(t, err, "keep the report when the summary state can't be read")
+	})
 }

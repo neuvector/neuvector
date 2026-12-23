@@ -87,3 +87,22 @@ func TestRepoScanReportSubmitSurfacesStoreFailure(t *testing.T) {
 	w := restCall("POST", "/v1/scan/result/repository", body, api.UserRoleAdmin)
 	require.Equal(t, http.StatusInternalServerError, w.status)
 }
+
+func TestRepoScanSubmitRejectsImageIDWithSlash(t *testing.T) {
+	preTest()
+	defer postTest()
+
+	var mockCluster kv.MockCluster
+	mockCluster.Init(nil, nil)
+	clusHelper = &mockCluster
+	cacher = &mockCache{}
+	scanner = &failingRepoStore{}
+	router.POST("/v1/scan/result/repository", handlerScanRepositorySubmit)
+
+	body, err := json.Marshal(&api.RESTScanRepoSubmitData{
+		Result: &share.ScanResult{ImageID: "img1/1700000000-0000000000000000", Digest: "sha256:1", Repository: "repo", Tag: "1"},
+	})
+	require.NoError(t, err)
+	w := restCall("POST", "/v1/scan/result/repository", body, api.UserRoleAdmin)
+	require.Equal(t, http.StatusBadRequest, w.status)
+}

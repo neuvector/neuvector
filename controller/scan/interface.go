@@ -318,6 +318,14 @@ func (m *scanMethod) StoreRepoScanResult(result *share.ScanResult) error {
 
 	rs := repoScanRegistry
 
+	// Submissions can reach any controller. The report and summary are separate
+	// writes, so serialize them cluster-wide to keep each pair together.
+	lock, err := clusHelper.AcquireLock(share.CLUSLockRepoScanKey, repoScanLockWait)
+	if err != nil {
+		return err
+	}
+	defer clusHelper.ReleaseLock(lock)
+
 	var imgs []share.CLUSImage
 	var img share.CLUSImage
 
@@ -380,7 +388,13 @@ func (m *scanMethod) StoreRepoScanResult(result *share.ScanResult) error {
 		smd.scanLog.WithFields(log.Fields{"err": err}).Error()
 		return err
 	}
-	rs.summary[result.ImageID] = sum
+
+	rs.stateLock()
+	defer rs.stateUnlock()
+	// The watcher may already have applied a newer summary.
+	if cur, ok := rs.summary[result.ImageID]; !ok || !cur.ScannedAt.After(sum.ScannedAt) {
+		rs.summary[result.ImageID] = sum
+	}
 
 	if len(rs.summary) > api.ScanPersistImageMax+scanPersistImageExtra {
 		rs.cleanupOldImages()

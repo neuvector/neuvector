@@ -33,6 +33,9 @@ const (
 	scanReqSafetyTimeOut = time.Minute * 30 // Should be longer than scanReqTimeout
 
 	scanPersistImageExtra = 32
+
+	// repoScanLockWait covers one report save, including its retries.
+	repoScanLockWait = time.Second * 20
 )
 
 type scanContext struct {

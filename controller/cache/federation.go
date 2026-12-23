@@ -690,7 +690,8 @@ func (m CacheMethod) GetFedSettings() share.CLUSFedSettings {
 	return fedSettingsCache
 }
 
-func collectUpdatedScanResult(regName, imageID, hash string, updatedResults map[string]*api.RESTFedImageScanResult) {
+// collectUpdatedScanResult adds the image's scan result and reports whether it did.
+func collectUpdatedScanResult(regName, imageID, hash string, updatedResults map[string]*api.RESTFedImageScanResult) bool {
 	name := regName
 	if name == common.RegistryFedRepoScanName {
 		// on master cluster, the scan summary/data of images in "fed._repo_scan" repo are actually from "_repo_scan" repo
@@ -701,14 +702,16 @@ func collectUpdatedScanResult(regName, imageID, hash string, updatedResults map[
 		report := clusHelper.GetScanReport(share.CLUSRegistryImageDataKey(name, imageID))
 		if report == nil {
 			log.WithFields(log.Fields{"registry": regName, "image": imageID}).Warn("Scan report not found")
-			return
+			return false
 		}
 		updatedResults[imageID] = &api.RESTFedImageScanResult{
 			Hash:    hash,
 			Summary: summary,
 			Report:  report,
 		}
+		return true
 	}
+	return false
 }
 
 // only called by master cluster. caller doesn't own cache lock
@@ -813,7 +816,9 @@ func (m CacheMethod) GetFedScanResult(reqRegConfigRev uint64, reqScanResultHash 
 				} else if !throttled {
 					if curHash != reqHash {
 						// 1-4-2. the image's scan result has been changed on master cluster
-						collectUpdatedScanResult(regName, imageID, curHash, updatedResults)
+						if !collectUpdatedScanResult(regName, imageID, curHash, updatedResults) {
+							continue
+						}
 						collectedScanResults += 1
 						if collectedScanResults >= _maxScanResultCount {
 							// for network bandwidth consideration, we only return at most _maxScanResultCount scan results in one polling.
@@ -827,7 +832,9 @@ func (m CacheMethod) GetFedScanResult(reqRegConfigRev uint64, reqScanResultHash 
 				// 1-5. check whether there is a new image (in a known fed registry/repo) scanned on master cluster that managed cluster is unaware of
 				for imageID, curHash := range curImagesHash {
 					if _, ok := reqImagesHash[imageID]; !ok {
-						collectUpdatedScanResult(regName, imageID, curHash, updatedResults)
+						if !collectUpdatedScanResult(regName, imageID, curHash, updatedResults) {
+							continue
+						}
 						collectedScanResults += 1
 						if collectedScanResults >= _maxScanResultCount {
 							// for network bandwidth consideration, we only return at most _maxScanResultCount scan results in one polling.
@@ -865,7 +872,9 @@ func (m CacheMethod) GetFedScanResult(reqRegConfigRev uint64, reqScanResultHash 
 					// found a new fed registry/repo on master cluster that managed cluster is unaware of
 					updatedResults := make(map[string]*api.RESTFedImageScanResult, _maxScanResultCount) // image id : scan result
 					for imageID, currHash := range curImagesHash {
-						collectUpdatedScanResult(regName, imageID, currHash, updatedResults)
+						if !collectUpdatedScanResult(regName, imageID, currHash, updatedResults) {
+							continue
+						}
 						collectedScanResults += 1
 						if collectedScanResults >= _maxScanResultCount {
 							// for network bandwidth consideration, we only return at most _maxScanResultCount scan results in one polling.

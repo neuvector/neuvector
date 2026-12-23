@@ -3,6 +3,7 @@ package scan
 import (
 	"errors"
 	"testing"
+	"time"
 
 	log "github.com/sirupsen/logrus"
 	"github.com/stretchr/testify/require"
@@ -81,4 +82,38 @@ func TestRepoScanReportSaveFailureKeepsSummaryOut(t *testing.T) {
 	require.Error(t, smd.StoreRepoScanResult(&result))
 	_, ok := repoScanRegistry.summary[sr1.ImageID]
 	require.False(t, ok, "a summary whose report was not saved must not be cached")
+}
+
+func setupRepoScanStore(t *testing.T) *kv.MockCluster {
+	t.Helper()
+	preTest()
+	t.Cleanup(postTest)
+
+	var mockCluster kv.MockCluster
+	mockCluster.Init([]*share.CLUSPolicyRule{}, []*share.CLUSGroup{})
+	clusHelper = &mockCluster
+	smd.mutexLog = log.New()
+	newRepoScanRegistry(common.RegistryRepoScanName)
+	return &mockCluster
+}
+
+func TestRepoScanStoreFailsWithoutClusterLock(t *testing.T) {
+	m := setupRepoScanStore(t)
+	m.AcquireLockErr = errors.New("lock timeout")
+
+	result := sr1
+	require.Error(t, smd.StoreRepoScanResult(&result))
+	require.Empty(t, m.ScanRpts, "nothing may be written without the repo scan lock")
+}
+
+func TestRepoScanStoreKeepsNewerCachedSummary(t *testing.T) {
+	setupRepoScanStore(t)
+
+	newer := &share.CLUSRegistryImageSummary{ImageID: sr1.ImageID, Status: api.ScanStatusFinished,
+		ScannedAt: time.Now().Add(time.Hour), Images: []share.CLUSImage{{Repo: "other", Tag: "x"}}}
+	repoScanRegistry.summary[sr1.ImageID] = newer
+
+	result := sr1
+	require.NoError(t, smd.StoreRepoScanResult(&result))
+	require.Same(t, newer, repoScanRegistry.summary[sr1.ImageID], "an older completion must not replace a newer cached summary")
 }

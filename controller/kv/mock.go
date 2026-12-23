@@ -59,6 +59,9 @@ type MockCluster struct {
 	ScanSums map[string]*share.CLUSRegistryImageSummary
 	ScanRpts map[string]*share.CLUSScanReport
 
+	// AcquireLockErr, when set, fails AcquireLock.
+	AcquireLockErr error
+
 	// PutRegistryReportErr, when set, fails PutRegistryImageSummaryAndReport without storing anything.
 	PutRegistryReportErr error
 
@@ -121,6 +124,9 @@ func (m *MockCluster) Init(rules []*share.CLUSPolicyRule, groups []*share.CLUSGr
 }
 
 func (m *MockCluster) AcquireLock(key string, wait time.Duration, opts ...cluster.LockOptions) (cluster.LockInterface, error) {
+	if m.AcquireLockErr != nil {
+		return nil, m.AcquireLockErr
+	}
 	return &mockLock{}, nil
 }
 
