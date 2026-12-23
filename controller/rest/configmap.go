@@ -1048,8 +1048,12 @@ func handlefedcfg(yaml_data []byte, isLead bool) (string, error) {
 			return "", nil
 		}
 		for i := 0; i < 3; i++ {
-			log.WithFields(log.Fields{"fedRole": membership.FedRole, "i": i}).Info()
-			if membership.FedRole == api.FedRoleMaster {
+			fedRole := api.FedRoleNone
+			if membership != nil {
+				fedRole = membership.FedRole
+			}
+			log.WithFields(log.Fields{"fedRole": fedRole, "i": i}).Info()
+			if fedRole == api.FedRoleMaster {
 				_fixedJoinToken = rconf.JoinToken
 				_allowSameK8sUidRejoin = rconf.AllowSameK8sUidRejoin
 				return "", nil
@@ -1065,6 +1069,15 @@ func handlefedcfg(yaml_data []byte, isLead bool) (string, error) {
 	}
 	defer clusHelper.ReleaseLock(lock)
 
+	// re-read under the fed lock so a membership write committed meanwhile is not overwritten
+	if m, err := clusHelper.GetFedMembershipWithError(); err != nil {
+		return msg, err
+	} else if m != nil {
+		membership = m
+	} else {
+		membership = &share.CLUSFedMembership{} // no membership stored yet: standalone cluster
+	}
+
 	// configmap has higher priority over backup settings.
 	if rconf.ManagedRestInfo == nil {
 		// to be a master cluster
@@ -1072,8 +1085,13 @@ func handlefedcfg(yaml_data []byte, isLead bool) (string, error) {
 		promote := true
 		switch membership.FedRole {
 		case api.FedRoleMaster:
+			// persist UseProxy, fixed join token & same-k8s-uid-rejoin flag in a single membership write
+			changed := applyFedMasterInitCfg(membership, rconf)
 			if membership.UseProxy != rconf.UseProxy {
 				membership.UseProxy = rconf.UseProxy
+				changed = true
+			}
+			if changed {
 				if err := clusHelper.PutFedMembership(membership); err != nil {
 					return "", err
 				}
@@ -1139,7 +1157,9 @@ func handlefedcfg(yaml_data []byte, isLead bool) (string, error) {
 			}
 		}
 		if promote {
-			if m := clusHelper.GetFedMembership(); m.FedRole != api.FedRoleNone {
+			if m, merr := clusHelper.GetFedMembershipWithError(); merr != nil {
+				err = merr
+			} else if m != nil && m.FedRole != api.FedRoleNone {
 				err = fmt.Errorf("it's not a standalone cluster(current cluster role: %s) before promotion", m.FedRole)
 			} else {
 				_fixedJoinToken = rconf.JoinToken
@@ -1161,7 +1181,10 @@ func handlefedcfg(yaml_data []byte, isLead bool) (string, error) {
 		}
 		if err == nil {
 			resultStr := "Failed to"
-			if m := clusHelper.GetFedMembership(); m.FedRole == api.FedRoleMaster {
+			if m, merr := clusHelper.GetFedMembershipWithError(); merr != nil {
+				log.WithFields(log.Fields{"error": merr}).Error("cannot confirm primary role")
+				resultStr = "Unconfirmed:"
+			} else if m != nil && m.FedRole == api.FedRoleMaster {
 				resultStr = "Successfully"
 			}
 			msg = fmt.Sprintf("%s set up primary cluster for federation(%s:%d)",
@@ -1200,7 +1223,9 @@ func handlefedcfg(yaml_data []byte, isLead bool) (string, error) {
 			}
 		}
 		if join {
-			if m := clusHelper.GetFedMembership(); m.FedRole != api.FedRoleNone {
+			if m, merr := clusHelper.GetFedMembershipWithError(); merr != nil {
+				err = merr
+			} else if m != nil && m.FedRole != api.FedRoleNone {
 				err = fmt.Errorf("it's not a standalone cluster(current cluster role: %s) before joining federation", m.FedRole)
 			} else {
 				reqData := api.RESTFedJoinReq{
@@ -1226,7 +1251,10 @@ func handlefedcfg(yaml_data []byte, isLead bool) (string, error) {
 		}
 		if err == nil {
 			resultStr := "Failed to"
-			if m := clusHelper.GetFedMembership(); m.FedRole == api.FedRoleJoint {
+			if m, merr := clusHelper.GetFedMembershipWithError(); merr != nil {
+				log.WithFields(log.Fields{"error": merr}).Error("cannot confirm managed role")
+				resultStr = "Unconfirmed:"
+			} else if m != nil && m.FedRole == api.FedRoleJoint {
 				resultStr = "Successfully"
 			}
 			msg = fmt.Sprintf("%s set up managed cluster(%s:%d) to join federation(primary cluster: %s:%d)", resultStr,
@@ -1255,6 +1283,98 @@ func handlefedcfg(yaml_data []byte, isLead bool) (string, error) {
 	}
 
 	return msg, err
+}
+
+// applyFedMasterInitCfg copies the fixed join token and the same-k8s-uid-rejoin flag from fedinitcfg
+// into the (primary cluster) membership. It returns true when membership was modified and needs to be persisted.
+func applyFedMasterInitCfg(membership *share.CLUSFedMembership, rconf api.RESTFedDataCfgMap) bool {
+	changed := false
+	if membership.MasterCluster.FixedJoinToken != rconf.JoinToken {
+		membership.MasterCluster.FixedJoinToken = rconf.JoinToken
+		changed = true
+	}
+	if membership.MasterCluster.AllowSameK8sUidRejoin != rconf.AllowSameK8sUidRejoin {
+		membership.MasterCluster.AllowSameK8sUidRejoin = rconf.AllowSameK8sUidRejoin
+		changed = true
+	}
+	return changed
+}
+
+// syncFedMasterInitCfg persists only the fixed join token and the same-k8s-uid-rejoin flag of fedinitcfg
+// into the membership of an already-primary cluster. It is a no-op for non-primary clusters, when fedinitcfg
+// is absent or not a valid primary config, or when this controller is no longer the leader.
+// Unlike handlefedcfg, it never touches rest info / cluster name / proxy / repo scan data.
+func syncFedMasterInitCfg() error {
+	return syncFedMasterInitCfgWith(func() ([]byte, error) { return os.ReadFile(fedconfigmap) }, isFedLeader)
+}
+
+func syncFedMasterInitCfgWith(readCfg func() ([]byte, error), isLeader func() bool) error {
+	if clusHelper == nil {
+		clusHelper = kv.GetClusterHelper()
+	}
+	// cheap check without the fed lock: nothing to do on standalone/managed clusters
+	if m, err := clusHelper.GetFedMembershipWithError(); err != nil {
+		return err
+	} else if m == nil || m.FedRole != api.FedRoleMaster {
+		return nil
+	}
+
+	lock, err := lockClusKey(nil, share.CLUSLockFedKey)
+	if err != nil {
+		return err
+	}
+	defer clusHelper.ReleaseLock(lock)
+
+	// read fedinitcfg under the fed lock so a sync that started earlier cannot commit an older snapshot
+	// after a later sync has committed a newer one
+	yamlData, err := readCfg()
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil
+		}
+		return err
+	}
+	jsonData, err := yaml.YAMLToJSON(yamlData)
+	if err != nil {
+		return err
+	}
+	var rconf api.RESTFedDataCfgMap
+	if err := json.Unmarshal(jsonData, &rconf); err != nil {
+		return err
+	}
+	if rconf.ManagedRestInfo != nil {
+		return nil // managed cluster
+	}
+	if !rconf.PrimaryRestInfo.IsValid() {
+		// same prerequisite as handlefedcfg: do not apply a subset of an invalid primary config
+		log.Warn("fedinitcfg has no valid primary rest server info, skip syncing it into federation membership")
+		return nil
+	}
+
+	membership, err := clusHelper.GetFedMembershipWithError()
+	if err != nil {
+		return err
+	} else if membership == nil || membership.FedRole != api.FedRoleMaster {
+		return nil
+	}
+	if !applyFedMasterInitCfg(membership, rconf) {
+		return nil
+	}
+	// a controller that lost leadership while waiting must not write; the new leader runs its own sync
+	if !isLeader() {
+		log.Info("no longer the leader, skip syncing fedinitcfg into federation membership")
+		return nil
+	}
+	if err := clusHelper.PutFedMembership(membership); err != nil {
+		return err
+	}
+	// The membership watch reloads these through GetFedMembership(), which returns nil on a read error.
+	// Set them here so this controller uses the synced values even if that reload fails.
+	_fixedJoinToken = rconf.JoinToken
+	_allowSameK8sUidRejoin = rconf.AllowSameK8sUidRejoin
+	log.WithFields(log.Fields{"allowSameK8sUidRejoin": rconf.AllowSameK8sUidRejoin, "fixedJoinTokenSet": rconf.JoinToken != ""}).
+		Info("synced fedinitcfg into federation membership")
+	return nil
 }
 
 func loadFedInitCfg(isLead bool) {
