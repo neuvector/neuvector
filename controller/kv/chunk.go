@@ -3,9 +3,12 @@ package kv
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"strconv"
 	"strings"
+	"time"
 
 	log "github.com/sirupsen/logrus"
 
@@ -14,23 +17,28 @@ import (
 )
 
 // Scan reports can exceed Consul's per-value limit (cluster.KVValueSizeMax,
-// 512 KB), and a Consul transaction cannot hold a multi-chunk report (its body is
-// also capped at ~512 KB / 64 ops). To store large reports atomically, a report
-// is addressed indirectly:
+// 512 KB). A report is stored at its data key D in one of two layouts:
 //
-//   - Reports that fit in one value keep the legacy single-value layout: the raw
-//     gzip blob is stored at the base data key D. (Also rollback-friendly.)
-//   - Larger reports are split into chunks under D/<gen>/<i>, and a small manifest
-//     ({"g":"<gen>","n":<count>}) is written at D. The single Put of the manifest
-//     is the atomic commit point: a reader follows the committed generation and
-//     never observes a partial or stale chunk set.
+//   - Reports that fit in one value keep the legacy layout: the raw gzip blob at
+//     D, so older controllers can still read them.
+//   - Larger reports are split into chunks under D/<gen>/<i>, and a small pointer
+//     ({"g":"<gen>","n":<count>}) is written at D after all chunks are written.
+//     Readers follow the pointer, so they never see a partial chunk set.
 //
-// On read, the base key's first bytes discriminate the layout: gzip magic
-// (0x1f 0x8b) means legacy/single-value (or the pre-redesign interim D/<i>
-// layout), anything else is parsed as a manifest.
+// Readers tell the layouts apart by the gzip magic bytes (0x1f 0x8b).
+//
+// <gen> is "<unix seconds>-<random hex>". After a successful write, chunks of the
+// replaced generation are deleted, and so are generations older than
+// reportOrphanAge that the pointer doesn't use. Younger unreferenced generations
+// are kept, because they may belong to another save of the same image that has
+// not written its pointer yet.
 
-// Indirection points for the low-level KV primitives, overridden in unit tests
-// (the share/cluster driver has no in-memory test implementation).
+// reportOrphanAge is how old an unreferenced generation must be before cleanup
+// deletes it. No save takes this long.
+const reportOrphanAge = time.Hour
+
+// Indirection points for the low-level KV primitives and the clock, overridden in
+// unit tests (the share/cluster driver has no in-memory test implementation).
 var (
 	kvPutBinary    = cluster.PutBinary
 	kvPut          = cluster.Put
@@ -38,10 +46,11 @@ var (
 	kvGetStoreKeys = cluster.GetStoreKeys
 	kvDelete       = cluster.Delete
 	kvDeleteTree   = cluster.DeleteTree
+	reportNow      = time.Now
 )
 
-// reportManifest is the small value stored at the base data key when a report is
-// chunked. Its leading '{' distinguishes it from a gzip blob (0x1f 0x8b).
+// reportManifest is the pointer stored at the data key when a report is chunked.
+// Its leading '{' distinguishes it from a gzip blob.
 type reportManifest struct {
 	Gen    string `json:"g"`
 	Chunks int    `json:"n"`
@@ -51,32 +60,85 @@ func isGzip(b []byte) bool {
 	return len(b) >= 2 && b[0] == 0x1f && b[1] == 0x8b
 }
 
-// putReport stores the already-gzipped report blob at key, atomically. Small
-// reports are written as a single value; large reports are chunked under a fresh
-// generation and committed with a manifest Put. Stale keys from a previous
-// report (old generations or interim tails) are garbage-collected after commit.
+func newReportGen() (string, error) {
+	id, err := utils.GetRandomID(8, "")
+	if err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("%d-%s", reportNow().Unix(), id), nil
+}
+
+// reportGenTime returns when a generation was created, or false if the name has
+// no timestamp.
+func reportGenTime(gen string) (time.Time, bool) {
+	ts, _, ok := strings.Cut(gen, "-")
+	if !ok {
+		return time.Time{}, false
+	}
+	sec, err := strconv.ParseInt(ts, 10, 64)
+	if err != nil {
+		return time.Time{}, false
+	}
+	return time.Unix(sec, 0), true
+}
+
+func reportGenPrefix(key, gen string) string {
+	return key + "/" + gen + "/"
+}
+
+func parseReportManifest(b []byte) (*reportManifest, error) {
+	var man reportManifest
+	if err := json.Unmarshal(b, &man); err != nil {
+		return nil, fmt.Errorf("invalid report pointer: %w", err)
+	}
+	if man.Gen == "" || man.Chunks <= 0 {
+		return nil, fmt.Errorf("invalid report pointer: %q", b)
+	}
+	return &man, nil
+}
+
+// currentReportGen returns the generation the pointer at key uses, or "" if the
+// key is missing, holds a single value, or can't be read.
+func currentReportGen(key string) string {
+	base, err := kvGet(key)
+	if err != nil || len(base) == 0 || isGzip(base) {
+		return ""
+	}
+	man, err := parseReportManifest(base)
+	if err != nil {
+		return ""
+	}
+	return man.Gen
+}
+
+// putReport stores the already-gzipped report blob at key. A report that fits in
+// one value is written directly. A larger one is written as chunks, then the
+// pointer. It does not write the summary.
+//
+// If writing a chunk fails, the chunks of this attempt are deleted: no pointer
+// can refer to them. If writing the pointer fails, they are kept, because the
+// write may have succeeded without a response; cleanup removes them later.
 func putReport(key string, gz []byte) error {
-	// Single-value fast path (also keeps old controllers able to read it).
+	prevGen := currentReportGen(key)
+
 	if len(gz) < cluster.KVValueSizeMax {
 		if err := kvPutBinary(key, gz); err != nil {
 			return err
 		}
-		// GC is best-effort: the report is already committed, so a cleanup error
-		// must not fail the write (which would skip the summary update).
-		if err := gcReportChildren(key, ""); err != nil {
-			log.WithError(err).WithField("key", key).Warn("best-effort GC of stale report keys failed")
-		}
+		cleanupReport(key, "", prevGen)
 		return nil
 	}
 
-	gen, err := utils.GetRandomID(8, "")
+	gen, err := newReportGen()
 	if err != nil {
 		return fmt.Errorf("failed to generate report generation id: %w", err)
 	}
-	genPrefix := fmt.Sprintf("%s/%s", key, gen)
 
-	n, err := writeReportChunks(genPrefix, gz)
+	n, err := writeReportChunks(key, gen, gz)
 	if err != nil {
+		if derr := kvDeleteTree(reportGenPrefix(key, gen)); derr != nil {
+			log.WithError(derr).WithField("key", key).Warn("failed to delete chunks of a failed report write")
+		}
 		return err
 	}
 
@@ -84,28 +146,32 @@ func putReport(key string, gz []byte) error {
 	if err != nil {
 		return err
 	}
-	// Atomic commit: flip the base key to the new manifest in a single Put.
 	if err := kvPut(key, man); err != nil {
 		return err
 	}
-	// GC is best-effort: the report is already committed, so a cleanup error must
-	// not fail the write (which would skip the summary update).
-	if err := gcReportChildren(key, genPrefix); err != nil {
-		log.WithError(err).WithField("key", key).Warn("best-effort GC of stale report keys failed")
-	}
+	cleanupReport(key, gen, prevGen)
 	return nil
 }
 
-// writeReportChunks splits gz into KV-sized pieces written at prefix/0..n-1 and
+// cleanupReport runs gcReportChildren after a committed write. A cleanup error
+// must not fail the write, which would skip the summary update.
+func cleanupReport(key, keepGen, prevGen string) {
+	if err := gcReportChildren(key, keepGen, prevGen); err != nil {
+		log.WithError(err).WithField("key", key).Warn("failed to clean up stale report chunks")
+	}
+}
+
+// writeReportChunks splits gz into KV-sized pieces written at key/gen/0..n-1 and
 // returns the number of chunks written.
-func writeReportChunks(prefix string, gz []byte) (int, error) {
+func writeReportChunks(key, gen string, gz []byte) (int, error) {
+	prefix := reportGenPrefix(key, gen)
 	buffer := bytes.NewBuffer(gz)
 	chunk := make([]byte, cluster.KVValueSizeMax-1)
 	n := 0
 	for {
 		c, err := buffer.Read(chunk)
 		if c > 0 {
-			if werr := kvPutBinary(fmt.Sprintf("%s/%d", prefix, n), chunk[:c]); werr != nil {
+			if werr := kvPutBinary(prefix+strconv.Itoa(n), chunk[:c]); werr != nil {
 				return n, werr
 			}
 			n++
@@ -120,90 +186,85 @@ func writeReportChunks(prefix string, gz []byte) (int, error) {
 	return n, nil
 }
 
-// getReport returns the still-gzipped report blob stored at key, or nil bytes if
-// absent. It handles the single-value/legacy layout and the manifest layout.
+// getReport returns the still-gzipped report blob stored at key. A missing key
+// returns cluster.ErrKeyNotFound; a bad pointer or a missing chunk returns an
+// error, never partial bytes.
 func getReport(key string) ([]byte, error) {
 	base, err := kvGet(key)
 	if err != nil {
 		return nil, err
 	}
-	if len(base) == 0 {
-		return nil, nil
-	}
-
-	if isGzip(base) {
-		// Legacy single-value, or the pre-redesign interim base+D/<i> layout.
-		return getKVChunks(key)
-	}
-
-	var man reportManifest
-	if err := json.Unmarshal(base, &man); err != nil || man.Chunks <= 0 {
-		// Not a recognizable manifest; hand the raw bytes back so the caller's
-		// gunzip fails and the report is treated as absent rather than corrupt.
+	if len(base) == 0 || isGzip(base) {
 		return base, nil
 	}
-	return readReportChunks(fmt.Sprintf("%s/%s", key, man.Gen), man.Chunks)
+
+	man, err := parseReportManifest(base)
+	if err != nil {
+		return nil, err
+	}
+	return readReportChunks(reportGenPrefix(key, man.Gen), man.Chunks)
 }
 
-// readReportChunks reads prefix/0..count-1 and returns the concatenated bytes.
+// readReportChunks reads prefix0..prefix<count-1> and returns the joined bytes.
 func readReportChunks(prefix string, count int) ([]byte, error) {
 	var combined bytes.Buffer
 	for i := 0; i < count; i++ {
-		value, err := kvGet(fmt.Sprintf("%s/%d", prefix, i))
+		value, err := kvGet(prefix + strconv.Itoa(i))
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("failed to read report chunk %d: %w", i, err)
 		}
 		combined.Write(value)
 	}
 	return combined.Bytes(), nil
 }
 
-// deleteReport removes the base key and every child (manifest, all generations,
-// and any legacy tail keys) for a report.
+// deleteReport removes the report at key and all of its chunks. Consul matches
+// key prefixes as raw strings, so the tree is deleted at "key/" to leave reports
+// whose image ID merely starts with this one alone.
 func deleteReport(key string) error {
-	return kvDeleteTree(key)
-}
-
-// gcReportChildren deletes keys under the report's base key, keeping the base key
-// itself and (when keepPrefix is non-empty) the committed generation's chunks.
-func gcReportChildren(key, keepPrefix string) error {
-	children, err := kvGetStoreKeys(key)
-	if err != nil {
+	if err := kvDelete(key); err != nil {
 		return err
 	}
-	for _, k := range children {
-		if k == key {
-			continue
-		}
-		if keepPrefix != "" && (k == keepPrefix || strings.HasPrefix(k, keepPrefix+"/")) {
-			continue
-		}
-		if derr := kvDelete(k); derr != nil {
-			return derr
-		}
-	}
-	return nil
+	return kvDeleteTree(key + "/")
 }
 
-// getKVChunks is the legacy reader: it concatenates the base key with key/1,
-// key/2, ... until a chunk is missing, returning the combined (still-gzipped)
-// bytes. It reads pre-redesign reports (true single-value and the interim
-// base-chunk-0 + key/<i> layout).
-func getKVChunks(key string) ([]byte, error) {
-	var combined bytes.Buffer
-	for index := 0; ; index++ {
-		expandKey := key
-		if index > 0 {
-			expandKey = fmt.Sprintf("%s/%d", key, index)
-		}
-		value, err := kvGet(expandKey)
-		if err != nil {
-			if index == 0 {
-				return nil, err
-			}
-			break
-		}
-		combined.Write(value)
+// gcReportChildren deletes chunk generations under key that no reader can need:
+// prevGen (the generation this write replaced) and any generation older than
+// reportOrphanAge. It never deletes keepGen (this write's generation) or the
+// generation the pointer uses now, which another save may have just committed.
+func gcReportChildren(key, keepGen, prevGen string) error {
+	children, err := kvGetStoreKeys(key + "/")
+	if errors.Is(err, cluster.ErrEmptyStore) {
+		return nil
+	} else if err != nil {
+		return err
 	}
-	return combined.Bytes(), nil
+
+	curGen := currentReportGen(key)
+	now := reportNow()
+	seen := make(map[string]bool)
+	var firstErr error
+	for _, k := range children {
+		gen, _, _ := strings.Cut(strings.TrimPrefix(k, key+"/"), "/")
+		if gen == "" || seen[gen] {
+			continue
+		}
+		seen[gen] = true
+		if gen == keepGen || gen == curGen {
+			continue
+		}
+		stale := gen == prevGen
+		if !stale {
+			if created, ok := reportGenTime(gen); ok && now.Sub(created) > reportOrphanAge {
+				stale = true
+			}
+		}
+		if !stale {
+			continue
+		}
+		if err := kvDeleteTree(reportGenPrefix(key, gen)); err != nil && firstErr == nil {
+			firstErr = err
+		}
+	}
+	return firstErr
 }

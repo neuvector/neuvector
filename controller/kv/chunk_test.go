@@ -9,6 +9,7 @@ import (
 	"sort"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -20,7 +21,8 @@ import (
 
 // withMemKV installs an in-memory KV backing the report helpers and restores the
 // real cluster primitives (and KVValueSizeMax) when the test ends. It returns the
-// backing map so tests can inspect stored keys.
+// backing map so tests can inspect stored keys. Like Consul, GetStoreKeys and
+// DeleteTree match keys by raw string prefix.
 func withMemKV(t *testing.T, sizeMax int) map[string][]byte {
 	t.Helper()
 	store := make(map[string][]byte)
@@ -28,10 +30,12 @@ func withMemKV(t *testing.T, sizeMax int) map[string][]byte {
 	origPutBinary, origPut, origGet := kvPutBinary, kvPut, kvGet
 	origGetStoreKeys, origDelete, origDeleteTree := kvGetStoreKeys, kvDelete, kvDeleteTree
 	origMax := cluster.KVValueSizeMax
+	origNow := reportNow
 	t.Cleanup(func() {
 		kvPutBinary, kvPut, kvGet = origPutBinary, origPut, origGet
 		kvGetStoreKeys, kvDelete, kvDeleteTree = origGetStoreKeys, origDelete, origDeleteTree
 		cluster.KVValueSizeMax = origMax
+		reportNow = origNow
 	})
 
 	cluster.KVValueSizeMax = sizeMax
@@ -55,9 +59,12 @@ func withMemKV(t *testing.T, sizeMax int) map[string][]byte {
 	kvGetStoreKeys = func(prefix string) ([]string, error) {
 		keys := []string{}
 		for k := range store {
-			if k == prefix || strings.HasPrefix(k, prefix+"/") {
+			if strings.HasPrefix(k, prefix) {
 				keys = append(keys, k)
 			}
+		}
+		if len(keys) == 0 {
+			return nil, cluster.ErrEmptyStore
 		}
 		return keys, nil
 	}
@@ -67,7 +74,7 @@ func withMemKV(t *testing.T, sizeMax int) map[string][]byte {
 	}
 	kvDeleteTree = func(prefix string) error {
 		for k := range store {
-			if k == prefix || strings.HasPrefix(k, prefix+"/") {
+			if strings.HasPrefix(k, prefix) {
 				delete(store, k)
 			}
 		}
@@ -187,7 +194,7 @@ func TestPutReportGCErrorDoesNotFailCommit(t *testing.T) {
 	require.NoError(t, putReport(testDataKey, gzBlob(t, 2000)))
 
 	// Make cleanup deletes fail; the next write still commits a new generation.
-	kvDelete = func(string) error { return fmt.Errorf("transient kv error") }
+	kvDeleteTree = func(string) error { return fmt.Errorf("transient kv error") }
 
 	large2 := gzBlob(t, 2500)
 	require.NoError(t, putReport(testDataKey, large2), "GC error must not fail an already-committed write")
@@ -208,7 +215,7 @@ func TestGetReportAtomicCommit(t *testing.T) {
 	// Simulate an in-progress write of a new generation whose manifest has NOT been
 	// committed (base key untouched).
 	reportB := gzBlob(t, 2000)
-	_, err := writeReportChunks(fmt.Sprintf("%s/%s", testDataKey, "pendinggen"), reportB)
+	_, err := writeReportChunks(testDataKey, "pendinggen", reportB)
 	require.NoError(t, err)
 
 	got, err := getReport(testDataKey)
@@ -236,17 +243,6 @@ func TestGetReportLegacyLayouts(t *testing.T) {
 		got, err := getReport(testDataKey)
 		require.NoError(t, err)
 		assert.Equal(t, blob, got)
-	})
-
-	t.Run("interim base plus tail chunks", func(t *testing.T) {
-		store := withMemKV(t, 1<<20)
-		full := gzBlob(t, 350)
-		half := len(full) / 2
-		store[testDataKey] = full[:half]                      // interim chunk 0 (starts with gzip magic)
-		store[fmt.Sprintf("%s/1", testDataKey)] = full[half:] // interim chunk 1
-		got, err := getReport(testDataKey)
-		require.NoError(t, err)
-		assert.Equal(t, full, got)
 	})
 }
 
@@ -282,4 +278,191 @@ func TestScanReportRoundTrip(t *testing.T) {
 	require.Len(t, got.Vuls, len(report.Vuls))
 	assert.Equal(t, report.Vuls[0].Name, got.Vuls[0].Name)
 	assert.Equal(t, report.Vuls[len(report.Vuls)-1].Name, got.Vuls[len(got.Vuls)-1].Name)
+}
+
+// fakeGz returns n bytes that start with the gzip magic, so putReport treats
+// them as a report blob of exactly n bytes.
+func fakeGz(n int) []byte {
+	b := bytes.Repeat([]byte{0x01}, n)
+	b[0], b[1] = 0x1f, 0x8b
+	return b
+}
+
+// genAt returns a generation name created at reportNow()+offset.
+func genAt(offset time.Duration) string {
+	return fmt.Sprintf("%d-%s", reportNow().Add(offset).Unix(), "00000000deadbeef")
+}
+
+func committedGen(t *testing.T, store map[string][]byte, key string) string {
+	t.Helper()
+	var man reportManifest
+	require.NoError(t, json.Unmarshal(store[key], &man))
+	require.NotEmpty(t, man.Gen)
+	return man.Gen
+}
+
+func TestReportGenTime(t *testing.T) {
+	gen, err := newReportGen()
+	require.NoError(t, err)
+	ts, ok := reportGenTime(gen)
+	require.True(t, ok)
+	assert.WithinDuration(t, reportNow(), ts, 2*time.Second)
+
+	_, ok = reportGenTime("pendinggen")
+	assert.False(t, ok, "a generation without a timestamp has no time")
+}
+
+func TestPutReportSizeBoundary(t *testing.T) {
+	store := withMemKV(t, 64)
+
+	below := fakeGz(63)
+	require.NoError(t, putReport(testDataKey, below))
+	assert.Equal(t, []string{testDataKey}, storeKeys(store))
+	assert.Equal(t, below, store[testDataKey])
+
+	at := fakeGz(64)
+	require.NoError(t, putReport(testDataKey, at))
+	assert.False(t, isGzip(store[testDataKey]), "a report at the limit must be chunked")
+	got, err := getReport(testDataKey)
+	require.NoError(t, err)
+	assert.Equal(t, at, got)
+}
+
+func TestPutReportKeepsRecentUnreferencedChunks(t *testing.T) {
+	store := withMemKV(t, 64)
+	inFlight := fmt.Sprintf("%s/%s/0", testDataKey, genAt(-5*time.Minute))
+	store[inFlight] = []byte("chunk of another save still writing")
+
+	require.NoError(t, putReport(testDataKey, gzBlob(t, 2000)))
+	assert.Contains(t, store, inFlight, "chunks younger than reportOrphanAge may belong to another save")
+}
+
+func TestPutReportDeletesOldOrphans(t *testing.T) {
+	store := withMemKV(t, 64)
+	orphan := fmt.Sprintf("%s/%s/0", testDataKey, genAt(-2*time.Hour))
+	store[orphan] = []byte("leftover from a failed save")
+
+	require.NoError(t, putReport(testDataKey, gzBlob(t, 2000)))
+	assert.NotContains(t, store, orphan)
+}
+
+func TestGCKeepsCurrentPointerGen(t *testing.T) {
+	store := withMemKV(t, 64)
+	// Another save committed generation B after ours; B is also old and was our
+	// previous generation, so only the re-read of the pointer protects it.
+	b := genAt(-2 * time.Hour)
+	ptr, err := json.Marshal(reportManifest{Gen: b, Chunks: 1})
+	require.NoError(t, err)
+	store[testDataKey] = ptr
+	chunk := fmt.Sprintf("%s/%s/0", testDataKey, b)
+	store[chunk] = []byte("live chunk")
+
+	require.NoError(t, gcReportChildren(testDataKey, "A", b))
+	assert.Contains(t, store, chunk)
+}
+
+func TestPutReportChunkWriteFailureCleansOwnChunks(t *testing.T) {
+	store := withMemKV(t, 64)
+	reportA := gzBlob(t, 2000)
+	require.NoError(t, putReport(testDataKey, reportA))
+	genA := committedGen(t, store, testDataKey)
+
+	orig := kvPutBinary
+	calls := 0
+	kvPutBinary = func(key string, value []byte) error {
+		calls++
+		if calls == 2 {
+			return fmt.Errorf("transient kv error")
+		}
+		return orig(key, value)
+	}
+	require.Error(t, putReport(testDataKey, gzBlob(t, 2000)))
+
+	got, err := getReport(testDataKey)
+	require.NoError(t, err)
+	assert.Equal(t, reportA, got, "the previous report must stay readable")
+	for _, k := range storeKeys(store) {
+		if k != testDataKey {
+			assert.Truef(t, strings.HasPrefix(k, testDataKey+"/"+genA+"/"), "chunk of the failed save left behind: %s", k)
+		}
+	}
+}
+
+func TestPutReportPointerFailureKeepsChunks(t *testing.T) {
+	store := withMemKV(t, 64)
+	require.NoError(t, putReport(testDataKey, gzBlob(t, 2000)))
+	genA := committedGen(t, store, testDataKey)
+	before := store[testDataKey]
+
+	kvPut = func(string, []byte) error { return fmt.Errorf("unknown outcome") }
+	require.Error(t, putReport(testDataKey, gzBlob(t, 2000)))
+
+	assert.Equal(t, before, store[testDataKey])
+	others := 0
+	for _, k := range storeKeys(store) {
+		if k != testDataKey && !strings.HasPrefix(k, testDataKey+"/"+genA+"/") {
+			others++
+		}
+	}
+	assert.Positive(t, others, "chunks must be kept: the pointer write may have succeeded")
+}
+
+func TestGetReportMissingChunk(t *testing.T) {
+	store := withMemKV(t, 64)
+	require.NoError(t, putReport(testDataKey, gzBlob(t, 2000)))
+	delete(store, fmt.Sprintf("%s/%s/1", testDataKey, committedGen(t, store, testDataKey)))
+
+	got, err := getReport(testDataKey)
+	require.Error(t, err)
+	assert.Nil(t, got)
+}
+
+func TestGetReportBadPointer(t *testing.T) {
+	store := withMemKV(t, 64)
+	store[testDataKey] = []byte(`{"g":"","n":0}`)
+
+	got, err := getReport(testDataKey)
+	require.Error(t, err)
+	assert.Nil(t, got)
+}
+
+func TestDeleteReportPrefixSafe(t *testing.T) {
+	store := withMemKV(t, 64)
+	other := testDataKey + "2"
+	require.NoError(t, putReport(testDataKey, gzBlob(t, 2000)))
+	otherReport := gzBlob(t, 2000)
+	require.NoError(t, putReport(other, otherReport))
+
+	require.NoError(t, deleteReport(testDataKey))
+	for _, k := range storeKeys(store) {
+		assert.Truef(t, strings.HasPrefix(k, other), "key of the deleted report left behind: %s", k)
+	}
+	got, err := getReport(other)
+	require.NoError(t, err)
+	assert.Equal(t, otherReport, got)
+}
+
+func TestPutReportPrefixSafeGC(t *testing.T) {
+	store := withMemKV(t, 64)
+	other := testDataKey + "2"
+	otherReport := gzBlob(t, 2000)
+	require.NoError(t, putReport(other, otherReport))
+	otherKeys := len(storeKeys(store))
+
+	// Make the other report's generation look old enough to be an orphan.
+	now := reportNow()
+	reportNow = func() time.Time { return now.Add(2 * time.Hour) }
+	require.NoError(t, putReport(testDataKey, fakeGz(10)))
+
+	assert.Len(t, storeKeys(store), otherKeys+1)
+	got, err := getReport(other)
+	require.NoError(t, err)
+	assert.Equal(t, otherReport, got)
+}
+
+func TestPointerIsNotGzip(t *testing.T) {
+	store := withMemKV(t, 64)
+	require.NoError(t, putReport(testDataKey, gzBlob(t, 2000)))
+	assert.False(t, isGzip(store[testDataKey]))
+	assert.Nil(t, utils.GunzipBytes(store[testDataKey]), "an old controller must treat the pointer as no report")
 }
