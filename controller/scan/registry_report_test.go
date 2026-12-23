@@ -1,0 +1,84 @@
+package scan
+
+import (
+	"errors"
+	"testing"
+
+	log "github.com/sirupsen/logrus"
+	"github.com/stretchr/testify/require"
+
+	"github.com/neuvector/neuvector/controller/api"
+	"github.com/neuvector/neuvector/controller/common"
+	"github.com/neuvector/neuvector/controller/kv"
+	"github.com/neuvector/neuvector/controller/scheduler"
+	"github.com/neuvector/neuvector/share"
+)
+
+func setupReportSaveFailure(t *testing.T) (*kv.MockCluster, *Registry, string) {
+	t.Helper()
+	preTest()
+	t.Cleanup(postTest)
+
+	var mockCluster kv.MockCluster
+	mockCluster.Init([]*share.CLUSPolicyRule{}, []*share.CLUSGroup{})
+	clusHelper = &mockCluster
+	smd.mutexLog = log.New()
+
+	const id = "img1"
+	rs := newRegistry(&share.CLUSRegistryConfig{Name: "reg", Type: share.RegistryTypeDocker})
+	rs.summary[id] = &share.CLUSRegistryImageSummary{ImageID: id, Status: api.ScanStatusScanning}
+
+	previous := &share.CLUSScanReport{ScanResult: share.ScanResult{Namespace: "previous"}}
+	require.NoError(t, mockCluster.PutRegistryImageSummaryAndReport("reg", id, "", &share.CLUSRegistryImageSummary{ImageID: id}, previous))
+	mockCluster.PutRegistryReportErr = errors.New("report too large")
+	return &mockCluster, rs, id
+}
+
+func TestRegistryReportSaveFailureMarksVulnScanFailed(t *testing.T) {
+	m, rs, id := setupReportSaveFailure(t)
+
+	result := &share.ScanResult{
+		Error:              share.ScanErrorCode_ScanErrNone,
+		ScanTypesRequested: &share.ScanTypeMap{Vulnerability: true},
+		Layers:             []*share.ScanLayerResult{{Digest: "sha256:1"}},
+	}
+	rs.checkAndPutImageResult(newTestScanContext(), id, result, scheduler.TaskActionDone)
+
+	stored := m.ScanSums[share.CLUSRegistryImageStateKey("reg", id)]
+	require.NotNil(t, stored)
+	require.Equal(t, api.ScanStatusFailed, stored.Status)
+	require.Equal(t, api.ScanStatusFailed, rs.summary[id].Status)
+	require.Equal(t, "previous", m.ScanRpts[share.CLUSRegistryImageDataKey("reg", id)].Namespace)
+}
+
+func TestRegistryReportSaveFailureMarksSignatureScanFailed(t *testing.T) {
+	m, rs, id := setupReportSaveFailure(t)
+
+	result := &share.ScanResult{
+		ScanTypesRequested: &share.ScanTypeMap{Signature: true},
+		SignatureInfo:      &share.ScanSignatureInfo{VerificationError: share.ScanErrorCode_ScanErrNone},
+	}
+	rs.checkAndPutImageResult(newTestScanContext(), id, result, scheduler.TaskActionDone)
+
+	stored := m.ScanSums[share.CLUSRegistryImageStateKey("reg", id)]
+	require.NotNil(t, stored)
+	require.Equal(t, api.ScanStatusFailed, stored.SignatureStatus)
+	require.Equal(t, "previous", m.ScanRpts[share.CLUSRegistryImageDataKey("reg", id)].Namespace)
+}
+
+func TestRepoScanReportSaveFailureKeepsSummaryOut(t *testing.T) {
+	preTest()
+	defer postTest()
+
+	var mockCluster kv.MockCluster
+	mockCluster.Init([]*share.CLUSPolicyRule{}, []*share.CLUSGroup{})
+	mockCluster.PutRegistryReportErr = errors.New("report too large")
+	clusHelper = &mockCluster
+	smd.mutexLog = log.New()
+	newRepoScanRegistry(common.RegistryRepoScanName)
+
+	result := sr1
+	require.Error(t, smd.StoreRepoScanResult(&result))
+	_, ok := repoScanRegistry.summary[sr1.ImageID]
+	require.False(t, ok, "a summary whose report was not saved must not be cached")
+}

@@ -59,6 +59,9 @@ type MockCluster struct {
 	ScanSums map[string]*share.CLUSRegistryImageSummary
 	ScanRpts map[string]*share.CLUSScanReport
 
+	// PutRegistryReportErr, when set, fails PutRegistryImageSummaryAndReport without storing anything.
+	PutRegistryReportErr error
+
 	DeletePolicyRuleCount uint
 
 	FedMembership share.CLUSFedMembership
@@ -449,6 +452,18 @@ func (m *MockCluster) GetResponseRuleList(policyName string) []*share.CLUSRuleHe
 }
 
 func (m *MockCluster) PutRegistryImageSummary(name, id string, sum *share.CLUSRegistryImageSummary) error {
+	if m.ScanSums == nil {
+		m.ScanSums = make(map[string]*share.CLUSRegistryImageSummary)
+	}
+	m.ScanSums[share.CLUSRegistryImageStateKey(name, id)] = sum
+	return nil
+}
+
+func (m *MockCluster) GetRegistryImageSummary(name, id string) *share.CLUSRegistryImageSummary {
+	return m.ScanSums[share.CLUSRegistryImageStateKey(name, id)]
+}
+
+func (m *MockCluster) PutRegistryState(name string, state *share.CLUSRegistryState) error {
 	return nil
 }
 
@@ -651,6 +666,9 @@ func (m *MockCluster) GetAllCustomCheckConfig() map[string]*share.CLUSCustomChec
 }
 
 func (m *MockCluster) PutRegistryImageSummaryAndReport(name, id, fedRole string, sum *share.CLUSRegistryImageSummary, report *share.CLUSScanReport) error {
+	if m.PutRegistryReportErr != nil {
+		return m.PutRegistryReportErr
+	}
 	m.ScanSums[share.CLUSRegistryImageStateKey(name, id)] = sum
 	m.ScanRpts[share.CLUSRegistryImageDataKey(name, id)] = report
 	return nil

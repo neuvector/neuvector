@@ -1064,6 +1064,17 @@ func (rs *Registry) checkAndPutImageResult(sctx *scanContext, id string, result 
 		if vulnResultUpdated || signatureResultUpdated {
 			if err := clusHelper.PutRegistryImageSummaryAndReport(rs.config.Name, id, smd.fedRole, sum, report); err != nil {
 				smd.scanLog.WithFields(log.Fields{"err": err}).Error("PutRegistryImageSummaryAndReport")
+				// The new report is not stored, so the scan did not finish. The previous
+				// report, if any, is still in place.
+				if vulnResultUpdated {
+					sum.Status = api.ScanStatusFailed
+				}
+				if signatureResultUpdated {
+					sum.SignatureStatus = api.ScanStatusFailed
+				}
+				if err := clusHelper.PutRegistryImageSummary(rs.config.Name, id, sum); err != nil {
+					smd.scanLog.WithFields(log.Fields{"err": err}).Error("PutRegistryImageSummary")
+				}
 			}
 
 			if len(rs.summary) > api.ScanPersistImageMax+scanPersistImageExtra {

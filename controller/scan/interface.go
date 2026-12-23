@@ -370,7 +370,6 @@ func (m *scanMethod) StoreRepoScanResult(result *share.ScanResult) error {
 		sum.Verifiers = result.SignatureInfo.Verifiers
 	}
 	sum.RunAsRoot, _, _ = scanUtils.ParseImageCmds(result.Cmds)
-	rs.summary[result.ImageID] = sum
 
 	report := share.CLUSScanReport{
 		ScannedAt:  sum.ScannedAt,
@@ -379,7 +378,9 @@ func (m *scanMethod) StoreRepoScanResult(result *share.ScanResult) error {
 
 	if err := clusHelper.PutRegistryImageSummaryAndReport(common.RegistryRepoScanName, result.ImageID, smd.fedRole, sum, &report); err != nil {
 		smd.scanLog.WithFields(log.Fields{"err": err}).Error()
+		return err
 	}
+	rs.summary[result.ImageID] = sum
 
 	if len(rs.summary) > api.ScanPersistImageMax+scanPersistImageExtra {
 		rs.cleanupOldImages()

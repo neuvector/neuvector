@@ -698,10 +698,15 @@ func collectUpdatedScanResult(regName, imageID, hash string, updatedResults map[
 	}
 	summary := clusHelper.GetRegistryImageSummary(name, imageID)
 	if summary != nil && summary.Status == api.ScanStatusFinished {
+		report := clusHelper.GetScanReport(share.CLUSRegistryImageDataKey(name, imageID))
+		if report == nil {
+			log.WithFields(log.Fields{"registry": regName, "image": imageID}).Warn("Scan report not found")
+			return
+		}
 		updatedResults[imageID] = &api.RESTFedImageScanResult{
 			Hash:    hash,
 			Summary: summary,
-			Report:  clusHelper.GetScanReport(share.CLUSRegistryImageDataKey(name, imageID)),
+			Report:  report,
 		}
 	}
 }

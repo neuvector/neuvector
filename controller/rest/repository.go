@@ -339,6 +339,8 @@ func handlerScanRepositorySubmit(w http.ResponseWriter, r *http.Request, ps http
 
 	if err := scanner.StoreRepoScanResult(result); err != nil {
 		log.WithFields(log.Fields{"error": err}).Error("Store repo scan result error")
+		restRespErrorMessage(w, http.StatusInternalServerError, api.RESTErrFailWriteCluster, err.Error())
+		return
 	}
 
 	restRespSuccess(w, r, nil, acc, login, &data, "Summit repository scan result")

@@ -2952,6 +2952,11 @@ func workFedScanData(cachedScanResultHash map[string]map[string]string, respTo *
 			cachedImagesHash = make(map[string]string, len(fedScanResults))
 		}
 		for imageID, scanResult := range fedScanResults {
+			if scanResult == nil || scanResult.Summary == nil || scanResult.Report == nil {
+				// an older master cluster can send a summary without its report
+				log.WithFields(log.Fields{"registry": regName, "image": imageID}).Warn("Skip incomplete scan result")
+				continue
+			}
 			if cachedHash, ok := cachedImagesHash[imageID]; !ok || cachedHash != scanResult.Hash {
 				// it's "scan result for a new image in fed registry/repo" or "different scan result for an image in fed registry/repo"
 				if err = clusHelper.PutRegistryImageSummaryAndReport(regName, imageID, api.FedRoleJoint, scanResult.Summary, scanResult.Report); err == nil {
