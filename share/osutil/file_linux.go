@@ -209,7 +209,7 @@ func GetFileInfoExtFromPath(root int, path string, flt interface{}, protect, use
 			UserAdded: userAdded,
 		}
 		//for symlink, we need to watch two of them, symlink and the real file
-		//read the link and create a seperated file info.
+		//read the link and create a separated file info.
 		if (finfo.FileMode & os.ModeSymlink) != 0 {
 			if rpath, err := GetContainerRealFilePath(root, path, false); err == nil {
 				finfo.Link = rpath

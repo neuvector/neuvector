@@ -444,7 +444,7 @@ func nvJsonUnmarshalReEncrypt(key string, data []byte, obj any) (bool, utils.Set
 		// it reaches here because dec.Unmarshal() return nil error & any of following conditions:
 		// 1. there is no sensitive field in 'obj'. No re-encryption required.
 		// 2. there is any sensitive field encrypted by the fixed default key in 'obj' that 'obj' need to be re-encrypted by DEK
-		// 3. all sensitive fields are encrypted with a DEK and can be DEK-decypted in 'obj'.
+		// 3. all sensitive fields are encrypted with a DEK and can be DEK-decrypted in 'obj'.
 		if dec.ReEncryptRequired { // condition #2
 			// data re-encryption is required because of switching from the fixed default key to variant DEK
 			// notice: when this function returns, the sensitive fields in 'obj' are encrypted by DEK

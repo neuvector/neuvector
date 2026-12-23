@@ -109,7 +109,7 @@ func TestParseCrdSecurityRule(t *testing.T) {
 	if errCount != 1 {
 		t.Errorf("1 parse error\n %v", err)
 	}
-	// criteria self dumplicate for ubuntu_egress_rule
+	// criteria self duplicate for ubuntu_egress_rule
 
 	raw_string = "{\"apiVersion\":\"neuvector.com/v1\",\"kind\":\"NvSecurityRule\",\"metadata\":{\"name\":\"ubuntu\",\"namespace\":\"default\"},\"spec\":{\"version\":\"v1\",\"target\":{\"policymode\":\"Protect\",\"selector\":{\"name\":\"nv.ubuntu.default\",\"criteria\":[{\"key\":\"service\",\"value\":\"ubuntu.default\",\"op\":\"=\"},{\"key\":\"domain\",\"value\":\"default\",\"op\":\"=\"}]}},\"ingress\":[{\"selector\":{\"name\":\"nv.ubuntu.neuvector\",\"criteria\":[{\"key\":\"service\",\"value\":\"ubuntu.neuvector\",\"op\":\"=\"},{\"key\":\"domain\",\"value\":\"neuvector\",\"op\":\"=\"}]},\"ports\":\"tcp/2222\",\"applications\":[\"Apache\",\"etcd\"],\"action\":\"deny\",\"name\":\"nv.ubuntu.neuvector1\"},{\"selector\":{\"name\":\"nv.ubuntu.neuvector\",\"criteria\":[{\"key\":\"service\",\"value\":\"ubuntu.neuvector\",\"op\":\"=\"},{\"key\":\"domain\",\"value\":\"neuvector\",\"op\":\"=\"}]},\"ports\":\"tcp/22\",\"applications\":[\"Apache\"],\"action\":\"allow\",\"name\":\"nv.ubuntu.neuvector2\"},{\"selector\":{\"name\":\"nv.alpine.default\",\"criteria\":[{\"key\":\"service\",\"value\":\"alpine.default\",\"op\":\"=\"},{\"key\":\"domain\",\"value\":\"default\",\"op\":\"=\"}]},\"ports\":\"tcp/22\",\"action\":\"allow\",\"name\":\"nv.ubuntu.neuvector3\"}],\"egress\":[{\"selector\":{\"name\":\"ubuntu_egress_rule\",\"criteria\":[{\"key\":\"service\",\"value\":\"ubuntu\",\"op\":\"=\"},{\"key\":\"lable\",\"value\":\"alpine\",\"op\":\"=\"},{\"key\":\"domain\",\"value\":\"alpine\",\"op\":\"=\"},{\"key\":\"domain\",\"value\":\"default\",\"op\":\"=\"},{\"key\":\"domain\",\"value\":\"default\",\"op\":\"=\"}]},\"ports\":\"tcp/22\",\"action\":\"allow\",\"name\":\"nv.ubuntu-egress1\"},{\"selector\":{\"name\":\"alpine_egress_rule\",\"criteria\":[{\"key\":\"service\",\"value\":\"alpine\",\"op\":\"=\"}]},\"ports\":\"tcp/22\",\"action\":\"allow\",\"name\":\"nv.ubuntu-egress2\"}]}}"
 
@@ -150,7 +150,7 @@ func TestParseCrdSecurityRule(t *testing.T) {
 		t.Errorf("0 parse error\n %v", err)
 	}
 
-	// can't use nv.ip.exc.defult the ip based learned group name
+	// can't use nv.ip.exc.default the ip based learned group name
 
 	raw_string = "{\"apiVersion\":\"neuvector.com/v1\",\"kind\":\"NvSecurityRule\",\"metadata\":{\"name\":\"ubuntu\",\"namespace\":\"default\"},\"spec\":{\"version\":\"v1\",\"target\":{\"policymode\":\"Protect\",\"selector\":{\"name\":\"nv.ip.ubuntu.default\",\"criteria\":[{\"key\":\"service\",\"value\":\"ubuntu.default\",\"op\":\"=\"},{\"key\":\"domain\",\"value\":\"default\",\"op\":\"=\"}]}},\"ingress\":[{\"selector\":{\"name\":\"nv.ubuntu.neuvector\",\"criteria\":[{\"key\":\"service\",\"value\":\"ubuntu.neuvector\",\"op\":\"=\"},{\"key\":\"domain\",\"value\":\"neuvector\",\"op\":\"=\"}]},\"ports\":\"tcp/2222\",\"applications\":[\"Apache\",\"etcd\"],\"action\":\"deny\",\"name\":\"nv.ubuntu.neuvector1\"},{\"selector\":{\"name\":\"nv.ubuntu.neuvector\",\"criteria\":[{\"key\":\"service\",\"value\":\"ubuntu.neuvector\",\"op\":\"=\"},{\"key\":\"domain\",\"value\":\"neuvector\",\"op\":\"=\"}]},\"ports\":\"tcp/22\",\"applications\":[\"Apache\"],\"action\":\"allow\",\"name\":\"nv.ubuntu.neuvector2\"},{\"selector\":{\"name\":\"nv.alpine.default\",\"criteria\":[{\"key\":\"service\",\"value\":\"alpine.default\",\"op\":\"=\"},{\"key\":\"domain\",\"value\":\"default\",\"op\":\"=\"}]},\"ports\":\"tcp/22\",\"action\":\"allow\",\"name\":\"nv.ubuntu.neuvector3\"}],\"egress\":[{\"selector\":{\"name\":\"ubuntu_egress_rule\",\"criteria\":[{\"key\":\"service\",\"value\":\"ubuntu.default\",\"op\":\"=\"}]},\"ports\":\"tcp/22\",\"action\":\"allow\",\"name\":\"nv.ubuntu-egress1\"},{\"selector\":{\"name\":\"alpine_egress_rule\",\"criteria\":[{\"key\":\"service\",\"value\":\"alpine\",\"op\":\"=\"}]},\"ports\":\"tcp/22\",\"action\":\"allow\",\"name\":\"nv.ubuntu-egress2\"}]}}"
 	raw = []byte(raw_string)
@@ -380,7 +380,7 @@ func TestParseCrdSecurityRuleGroupReferral(t *testing.T) {
 	if errCount != 1 {
 		t.Errorf("1 parse error\n %v", err)
 	}
-	// criteria self dumplicate for ubuntu_egress_rule
+	// criteria self duplicate for ubuntu_egress_rule
 
 	raw_string = `{"apiVersion":"neuvector.com/v1","kind":"NvSecurityRule","metadata":{"name":"ubuntu","namespace":"default"},"spec":{"version":"v1","target":{"policymode":"Protect","selector":{"name":"nv.ubuntu.default","criteria":[{"key":"service","value":"ubuntu.default","op":"="},{"key":"domain","value":"default","op":"="}]}},"ingress":[{"selector":{"name":"nv.ubuntu.neuvector","criteria":[{"key":"service","value":"ubuntu.neuvector","op":"="},{"key":"domain","value":"neuvector","op":"="}]},"ports":"tcp/2222","applications":["Apache","etcd"],"action":"deny","name":"nv.ubuntu.neuvector1"},{"selector":{"name":"nv.ubuntu.neuvector","criteria":[{"key":"service","value":"ubuntu.neuvector","op":"="},{"key":"domain","value":"neuvector","op":"="}]},"ports":"tcp/22","applications":["Apache"],"action":"allow","name":"nv.ubuntu.neuvector2"},{"selector":{"name":"nv.alpine.default","criteria":[{"key":"service","value":"alpine.default","op":"="},{"key":"domain","value":"default","op":"="}]},"ports":"tcp/22","action":"allow","name":"nv.ubuntu.neuvector3"}],"egress":[{"selector":{"name":"ubuntu_egress_rule","criteria":[{"key":"service","value":"ubuntu","op":"="},{"key":"lable","value":"alpine","op":"="},{"key":"domain","value":"alpine","op":"="},{"key":"domain","value":"default","op":"="},{"key":"domain","value":"default","op":"="}]},"ports":"tcp/22","action":"allow","name":"nv.ubuntu-egress1"},{"selector":{"name":"alpine_egress_rule","criteria":[{"key":"service","value":"alpine","op":"="}]},"ports":"tcp/22","action":"allow","name":"nv.ubuntu-egress2"}]}}`
 
@@ -421,7 +421,7 @@ func TestParseCrdSecurityRuleGroupReferral(t *testing.T) {
 		t.Errorf("0 parse error\n %v", err)
 	}
 
-	// can't use nv.ip.exc.defult the ip based learned group name
+	// can't use nv.ip.exc.default the ip based learned group name
 
 	raw_string = `{"apiVersion":"neuvector.com/v1","kind":"NvSecurityRule","metadata":{"name":"ubuntu","namespace":"default"},"spec":{"version":"v1","target":{"policymode":"Protect","selector":{"name":"nv.ip.ubuntu.default","criteria":[{"key":"service","value":"ubuntu.default","op":"="},{"key":"domain","value":"default","op":"="}]}},"ingress":[{"selector":{"name":"nv.ubuntu.neuvector","criteria":[{"key":"service","value":"ubuntu.neuvector","op":"="},{"key":"domain","value":"neuvector","op":"="}]},"ports":"tcp/2222","applications":["Apache","etcd"],"action":"deny","name":"nv.ubuntu.neuvector1"},{"selector":{"name":"nv.ubuntu.neuvector","criteria":[{"key":"service","value":"ubuntu.neuvector","op":"="},{"key":"domain","value":"neuvector","op":"="}]},"ports":"tcp/22","applications":["Apache"],"action":"allow","name":"nv.ubuntu.neuvector2"},{"selector":{"name":"nv.alpine.default","criteria":[{"key":"service","value":"alpine.default","op":"="},{"key":"domain","value":"default","op":"="}]},"ports":"tcp/22","action":"allow","name":"nv.ubuntu.neuvector3"}],"egress":[{"selector":{"name":"ubuntu_egress_rule","criteria":[{"key":"service","value":"ubuntu.default","op":"="}]},"ports":"tcp/22","action":"allow","name":"nv.ubuntu-egress1"},{"selector":{"name":"alpine_egress_rule","criteria":[{"key":"service","value":"alpine","op":"="}]},"ports":"tcp/22","action":"allow","name":"nv.ubuntu-egress2"}]}}`
 	raw = []byte(raw_string)
@@ -924,7 +924,7 @@ metadata: {}
 		{
 			// contains NvSecurityRule/NvClusterSecurityRule(with referral) for CRD import
 			// however, referred NvGroupDefinition CR g-1-192398063-2 is not found in mock-k8s &
-			//	refered NvGroupDefinition CR g-2 has different criteria from group g-2 in kv
+			//	referred NvGroupDefinition CR g-2 has different criteria from group g-2 in kv
 			raw_string := []byte(`apiVersion: v1
 items:
 - apiVersion: neuvector.com/v1
@@ -1241,7 +1241,7 @@ metadata: {}
 							if crdCfgRet.GroupCfgs[0].Comment != o.Spec.Selector.Comment ||
 								!common.SameGroupCriteria(crdCfgRet.GroupCfgs[0].Criteria, o.Spec.Selector.Criteria, false) ||
 								len(crdCfgRet.GroupCfgs[0].Criteria) == 0 {
-								t.Errorf("[7] parseCrdContent(NvSecurityRuleKind): unexpected refered group result")
+								t.Errorf("[7] parseCrdContent(NvSecurityRuleKind): unexpected referred group result")
 								t.Logf("  Expect criteria: %v, comment: %s\n", o.Spec.Selector.Criteria, o.Spec.Selector.Comment)
 								t.Logf("  Actual criteria: %v, comment: %s\n", crdCfgRet.GroupCfgs[0].Criteria, crdCfgRet.GroupCfgs[0].Comment)
 							}
@@ -1312,7 +1312,7 @@ metadata: {}
 				} else {
 					expectedMsg := "CRD Rule format error: Group g-1(in nvgroupdefinitions CR) has different criteria from existing group"
 					if errMsg != expectedMsg {
-						t.Errorf("[8] parseCrdContent(NvSecurityRuleKind): Incorrect refered result")
+						t.Errorf("[8] parseCrdContent(NvSecurityRuleKind): Incorrect referred result")
 						t.Logf("  Expect %s error\n", expectedMsg)
 						t.Logf("  Actual %s error\n", errMsg)
 					}

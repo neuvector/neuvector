@@ -497,7 +497,7 @@ func TestGetContainerRealFilePath(t *testing.T) {
 				t.Errorf("Error: Unknown failure: %s, expect: %s\n", err.Error(), mockFileMetaData.ExpectResult)
 			}
 		} else if resolvePath != mockFileMetaData.ResolvePath {
-			t.Errorf("Error: failed to reolve the path of %s with result %s\n", mockFileMetaData.ResolvePath, resolvePath)
+			t.Errorf("Error: failed to resolve the path of %s with result %s\n", mockFileMetaData.ResolvePath, resolvePath)
 		}
 	}
 }

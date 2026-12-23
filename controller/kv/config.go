@@ -343,7 +343,7 @@ func (c *configHelper) BackupAll() {
 
 	log.Debug()
 
-	// Set all endpoints as to-be-backup and wait for the idel timeout
+	// Set all endpoints as to-be-backup and wait for the idle timeout
 	c.cfgMutex.Lock()
 	for _, ep := range cfgEndpoints {
 		c.cfgChanged.Add(ep.name)
@@ -403,7 +403,7 @@ func (c *configHelper) Restore(host share.CLUSHost, ctrler share.CLUSController)
 		// forgeKVData()
 
 		log.Info("Config persistence disabled")
-		// backward-compatibile: update network/config as needed
+		// backward-compatible: update network/config as needed
 		clusHelper.RestoreNetworkKeys()
 
 		scanRevs, rev, err := clusHelper.GetFedScanRevisions()

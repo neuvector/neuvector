@@ -449,14 +449,14 @@ var rbacRoleBindingsWanted map[string]*k8sRbacBindingInfo = map[string]*k8sRbacB
 	},
 }
 
-// For one k8s (cluster)role, reset unnessary mapped permissions(but PERM_FED permission yet) for
+// For one k8s (cluster)role, reset unnecessary mapped permissions(but PERM_FED permission yet) for
 // 1. roles fedAdmin/admin & fed permission
 // 2. roles fedReader/reader & fed permission
 func adjustNvRolePermits(rbacRoleName, nvRole string, nvPermits share.NvPermissions) (string, share.NvPermissions) {
 
 	nvRoleIn := nvRole
 	nvPermitsIn := nvPermits
-	// Reset unnessary permissions for roles fedAdmin/admin
+	// Reset unnecessary permissions for roles fedAdmin/admin
 	if nvRole == api.UserRoleAdmin && (nvPermits.WriteValue&share.PERM_FED != 0) {
 		nvRole = api.UserRoleFedAdmin
 	}
@@ -472,7 +472,7 @@ func adjustNvRolePermits(rbacRoleName, nvRole string, nvPermits share.NvPermissi
 		}
 	}
 
-	// Reset unnessary permissions for roles fedReader/reader
+	// Reset unnecessary permissions for roles fedReader/reader
 	if nvRole == api.UserRoleReader && (nvPermits.ReadValue&share.PERM_FED != 0) {
 		nvRole = api.UserRoleFedReader
 	}
@@ -1980,7 +1980,7 @@ LOOP:
 }
 
 func GetNvCtrlerServiceAccount() {
-	// controller pod runs as "controller" sa if it's deployed with least privilge enabled
+	// controller pod runs as "controller" sa if it's deployed with least privilege enabled
 	filePath := "/var/run/secrets/kubernetes.io/serviceaccount/token"
 	if data, err := os.ReadFile(filePath); err == nil {
 		if sa, err := GetSaFromJwtToken(string(data)); err == nil {

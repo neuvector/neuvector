@@ -895,7 +895,7 @@ func (h *nvCrdHandler) crdDeleteCompProfile(name string) {
 
 // Group removed from the CRD, try delete from system.
 // 1. If group not created by crd then ignore process
-// 2. If Group have memeber+LearnedName, then don't remove but rather change cfgtype(add to update)
+// 2. If Group have member+LearnedName, then don't remove but rather change cfgtype(add to update)
 // 3. If Group also exist on  other crd, then ignore process
 // 4. If Group have autolearned or user created policy, then change cfgtype(add to update)
 
@@ -2111,19 +2111,19 @@ func groupNameHashFromCriteria(gCriteria []v1.CriteriaEntry, reviewType share.TR
 
 func referToGroupDefCR(name string, crdGroupCfg *v1.GroupConfig) (bool, string) {
 	var groupSrcDesc string
-	foundRefered := false
+	foundReferred := false
 	if k8sPlatform {
 		if obj, err := global.ORCH.GetResource(resource.RscTypeCrdGroupDefinition, resource.NvAdmSvcNamespace, name); err == nil {
 			if o, ok := obj.(*resource.NvGroupDefinition); ok {
 				crdGroupCfg.Criteria = o.Spec.Selector.Criteria
 				crdGroupCfg.Comment = o.Spec.Selector.Comment
-				foundRefered = true
+				foundReferred = true
 				groupSrcDesc = fmt.Sprintf("%s(in nvgroupdefinitions CR)", name)
 			}
 		}
 	}
 
-	return foundRefered, groupSrcDesc
+	return foundReferred, groupSrcDesc
 }
 
 // it returns (error string, group source description)
@@ -2140,12 +2140,12 @@ func (h *nvCrdHandler) doGroupReferral(owner string, crdGroupCfg *v1.GroupConfig
 	}
 
 	var groupSrcDesc string
-	foundRefered := false // for NvClusterSecurityRule & NvSecurityRule only
+	foundReferred := false // for NvClusterSecurityRule & NvSecurityRule only
 	switch h.caller {
 	case importCallerRest:
 		compareWithCR := false
 		if owner == resource.NvGroupDefKind {
-			foundRefered = true
+			foundReferred = true
 			compareWithCR = true
 			groupSrcDesc = fmt.Sprintf("%s(in definition)", name)
 			// no need to check kv because import thru REST is allowed to change group criteria(with conditions)
@@ -2156,12 +2156,12 @@ func (h *nvCrdHandler) doGroupReferral(owner string, crdGroupCfg *v1.GroupConfig
 					groupSrcDesc = fmt.Sprintf("%s(in the same yaml file)", name)
 					crdGroupCfg.Criteria = grpDef.GroupCfgs[0].Criteria
 					crdGroupCfg.Comment = grpDef.GroupCfgs[0].Comment
-					foundRefered = true
+					foundReferred = true
 					compareWithCR = true
 				}
 			}
-			if !foundRefered {
-				foundRefered, groupSrcDesc = referToGroupDefCR(name, crdGroupCfg)
+			if !foundReferred {
+				foundReferred, groupSrcDesc = referToGroupDefCR(name, crdGroupCfg)
 			}
 		}
 		if compareWithCR {
@@ -2194,22 +2194,22 @@ func (h *nvCrdHandler) doGroupReferral(owner string, crdGroupCfg *v1.GroupConfig
 		}
 	case importCallerK8s:
 		if owner != resource.NvGroupDefKind && crdGroupCfg.NameReferral {
-			foundRefered, groupSrcDesc = referToGroupDefCR(name, crdGroupCfg)
+			foundReferred, groupSrcDesc = referToGroupDefCR(name, crdGroupCfg)
 		} else {
-			foundRefered = true
+			foundReferred = true
 			if owner == resource.NvGroupDefKind {
 				groupSrcDesc = fmt.Sprintf("%s(in definition)", name)
 			}
 		}
 	case importCallerCrosscheck:
 		if crdGroupCfg.NameReferral {
-			foundRefered, groupSrcDesc = referToGroupDefCR(name, crdGroupCfg)
+			foundReferred, groupSrcDesc = referToGroupDefCR(name, crdGroupCfg)
 		} else {
-			foundRefered = true
+			foundReferred = true
 		}
 	}
 
-	if !foundRefered {
+	if !foundReferred {
 		crdGroupCfg.Criteria = nil
 		crdGroupCfg.Comment = ""
 		return fmt.Sprintf("NvGroupDefinition of referred group %s is not found", name), ""
@@ -2370,7 +2370,7 @@ func (h *nvCrdHandler) parseCrdGroup(targetName string, inFedSecRule bool, crdgr
 	}
 
 	// for non-nv.ip.xxx groups:
-	// 1-A. If group already exists and has different criteria from the imported group(not by referral), use hashed name to create new one if avialable otherwise fail.
+	// 1-A. If group already exists and has different criteria from the imported group(not by referral), use hashed name to create new one if available otherwise fail.
 	// 1-B. If group already exists and has different criteria from the imported group(by referral), fail.
 	// 2. if group already exists and have same criteria, keep the original name.
 	// 3. If group(not by referral) didn't exist yet and by hash name group exists, use hashed name to continue.
@@ -2450,7 +2450,7 @@ func (h *nvCrdHandler) parseCrdGroup(targetName string, inFedSecRule bool, crdgr
 				}
 			} else if reviewType == share.ReviewTypeImportGroup {
 				// found an existing group in kv with same name & criteria. if it is a CRD group:
-				// 1. for group referral, because the group name cannot be changed, return error becasue crd group has higher priority
+				// 1. for group referral, because the group name cannot be changed, return error because crd group has higher priority
 				// 2. otherwise, create a new group because we may need to update process profile/file monitor later
 				if g.CfgType == share.GroundCfg {
 					if !allowNameChange {
@@ -2834,7 +2834,7 @@ targetpass:
 	if utils.DoesGroupHavePolicyMode(crdCfgRet.TargetName) {
 		if policyModeCfg != nil {
 			if !share.IsValidPolicyMode(*policyModeCfg) {
-				errMsg = fmt.Sprintf("%s Rule format error:   Target group %s invalide policy mode %s",
+				errMsg = fmt.Sprintf("%s Rule format error:   Target group %s invalid policy mode %s",
 					reviewTypeDisplay, crdCfgRet.TargetName, *policyModeCfg)
 				errCount++
 				return nil, errCount, errMsg, recordName
@@ -2946,7 +2946,7 @@ targetpass:
 				// Mode is configured for process profile (in yaml)
 				profileModeCfg := *gfwrule.Spec.ProcessProfile.Mode
 				if !share.IsValidPolicyMode(profileModeCfg) {
-					errMsg = fmt.Sprintf("%s Rule format error:   invalide profile mode %s", reviewTypeDisplay, profileModeCfg)
+					errMsg = fmt.Sprintf("%s Rule format error:   invalid profile mode %s", reviewTypeDisplay, profileModeCfg)
 					buffer.WriteString(errMsg)
 					errCount++
 				} else {
@@ -3262,7 +3262,7 @@ func (h *nvCrdHandler) parseCurCrdAdmCtrlContent(admCtrlSecRule *resource.NvAdmC
 				err = validateAdmCtrlCriteria(criteria, admRuleOptions[ruleType].K8sOptions.RuleOptions, ruleType)
 			}
 			if err != nil {
-				errMsg = fmt.Sprintf("%s Rule format error:   Rule #%d in %s validatation error %s", reviewTypeDisplay, idx, name, err.Error())
+				errMsg = fmt.Sprintf("%s Rule format error:   Rule #%d in %s validation error %s", reviewTypeDisplay, idx, name, err.Error())
 			} else {
 				if crdRule.ID != nil && *crdRule.ID > 0 && *crdRule.ID < api.StartingLocalAdmCtrlRuleID {
 					// if it's for default rule, default rule can only be enabled/disabled
@@ -4894,7 +4894,7 @@ func CrossCheckCrd(kind, rscType, kvCrdKind, lockKey string, kvOnly bool) error 
 	switch kind {
 	case resource.NvSecurityRuleKind, resource.NvClusterSecurityRuleKind:
 		if len(recordList) == 0 && kvOnly {
-			// crd records in policy cofiguration export may be missing(4.2.2-) or different from what are configured in k8s.
+			// crd records in policy configuration export may be missing(4.2.2-) or different from what are configured in k8s.
 			// So we first revert crd groups & remove crd policies in kv and then parse the crd rules in k8s(based on objs) again
 			// In this way we are sure the final crd groups/policies are exactly what's configured in k8s
 			delRules := make(map[string]uint32, 4)

@@ -30,7 +30,7 @@ func (s *SystemTools) AddToolProcess(pgid, pid int, exec, cmds string) {
 		return
 	}
 
-	// refernce only
+	// reference only
 	info := fmt.Sprintf("%d[%d]: %s, %s", pgid, pid, exec, cmds)
 	toolProc.pMap[pgid] = info
 	//	log.WithFields(log.Fields{"pgid": pgid, "info": info}).Debug("TOOLP: add")

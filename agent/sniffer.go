@@ -199,7 +199,7 @@ func readTimestamp(f *os.File) (uint64, error) {
 	return (second<<32 + microSecond), nil
 }
 
-// get all the pcap files name in time seqence
+// get all the pcap files name in time sequence
 func getFileList(max uint, path string) []string {
 	//split the list to two half, first half and second half
 	//for example: t3,t4,t0,t1,t2

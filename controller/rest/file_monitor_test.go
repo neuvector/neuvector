@@ -77,7 +77,7 @@ func TestFileRuleShow(t *testing.T) {
 
 	mc.groups["containers"] = &api.RESTGroup{
 		RESTGroupBrief: api.RESTGroupBrief{
-			Name: "contrainers",
+			Name: "containers",
 			Kind: share.GroupKindContainer,
 		},
 	}

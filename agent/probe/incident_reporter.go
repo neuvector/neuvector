@@ -71,7 +71,7 @@ func generateReportKey(pmsg *ProbeMessage) (int, string, string) {
 		return pmsg.Process.Pid, genProcessReportKey(pmsg.Type, pmsg.Process), genUniqEventKey(pmsg.Type, pmsg.Process.Pid, pmsg.Process.ID)
 	case PROBE_REPORT_TUNNEL:
 		return pmsg.Process.Pid, genProcessReportKey(pmsg.Type, pmsg.Process), genUniqEventKey(pmsg.Type, pmsg.Process.Pid, pmsg.Process.ID)
-	case PROBE_REPORT_FILE_MODIFIED: // obsolated ?
+	case PROBE_REPORT_FILE_MODIFIED: // obsolete ?
 		return pmsg.Process.Pid, genProcessReportKey(pmsg.Type, pmsg.Process), genUniqEventKey(pmsg.Type, pmsg.Process.Pid, pmsg.Process.ID)
 	case PROBE_REPORT_PROCESS_VIOLATION:
 		return pmsg.Process.Pid, genProcessReportKey(pmsg.Type, pmsg.Process), genUniqEventKey(pmsg.Type, pmsg.Process.Pid, pmsg.Process.ID)
@@ -103,7 +103,7 @@ func (p *Probe) patchProcessHistoryForDeniedReport(alert *ProbeProcess) {
 }
 
 func (p *Probe) SendAggregateProbeReport(pmsg *ProbeMessage, bExtOp bool) bool {
-	pid, key, uniqeKey := generateReportKey(pmsg)
+	pid, key, uniqueKey := generateReportKey(pmsg)
 	pmsg.StartAt = time.Now().UTC()
 
 	// localized mutex to reduce the interactions with others
@@ -123,13 +123,13 @@ func (p *Probe) SendAggregateProbeReport(pmsg *ProbeMessage, bExtOp bool) bool {
 		return false // hold the event for further events
 	}
 
-	/// new message store into hostory and send it immediately
+	/// new message store into history and send it immediately
 	pNewMsgA := &probeMsgAggregate{
 		triggerCnt: triggerCountdown,
 		expireCnt:  expireCountdown,
 		count:      1,
 		pid:        pid,
-		eventKey:   uniqeKey,
+		eventKey:   uniqueKey,
 		startTime:  time.Now().UTC(),
 		msg:        pmsg,
 	}
@@ -169,7 +169,7 @@ func (p *Probe) SendAggregateFsMonReport(pmsg *fsmon.MonitorMessage) bool {
 		return false
 	}
 
-	key1, uniqeKey := genFsMonReportKey(PROBE_REPORT_FILE_MODIFIED, pmsg) // borrow
+	key1, uniqueKey := genFsMonReportKey(PROBE_REPORT_FILE_MODIFIED, pmsg) // borrow
 	pmsg.Package = pmsg.Package || pkgCmds.Contains(pmsg.ProcName) || pkgCmds.Contains(filepath.Base(pmsg.ProcPath))
 	mLog.WithFields(log.Fields{"pmsg": pmsg, "key1": key1}).Debug()
 
@@ -258,13 +258,13 @@ func (p *Probe) SendAggregateFsMonReport(pmsg *fsmon.MonitorMessage) bool {
 		return false
 	}
 
-	/// new message store into hostory and send it immediately
+	/// new message store into history and send it immediately
 	pNewMsgA := &probeMsgAggregate{
 		triggerCnt: triggerCountdown,
 		expireCnt:  expireCountdown,
 		count:      1,
 		pid:        pmsg.ProcPid, // pid: could be zero, not reliable
-		eventKey:   uniqeKey,
+		eventKey:   uniqueKey,
 		startTime:  time.Now().UTC(),
 		bFsMonMsg:  true,
 		fsMsg:      pmsg,
@@ -317,7 +317,7 @@ func (p *Probe) processAggregateProbeReports() int {
 				// send report again and reset the counter
 				pmsga.startTime = time.Now() // reset
 				pmsga.triggerCnt = triggerCountdown
-				pmsga.expireCnt = expireCountdown // optional: remove it for a shorter live detetion time
+				pmsga.expireCnt = expireCountdown // optional: remove it for a shorter live detection time
 				pmsga.count = 1
 				cnt++
 				p.pMsgAggregates[key] = pmsga

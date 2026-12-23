@@ -20,7 +20,7 @@
 #define PCT_CLIENT_HELLO           1
 #define PCT_SERVER_HELLO           2
 #define PCT_CLIENT_MASTER_KEY      3
-#define PCT_SERVER_VERYFY          4
+#define PCT_SERVER_VERIFY          4
 #define PCT_ERROR                  5
 
 #define SSL3_HS_HELLO_REQUEST           0

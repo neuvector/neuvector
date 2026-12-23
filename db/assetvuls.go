@@ -42,7 +42,7 @@ func GetAssetVulIDByAssetID(assetID string) (*DbAssetVul, error) {
 	for retry := 0; retry < 50; retry++ {
 		rows, err := dbHandle.Query(statement, args...)
 		if err != nil {
-			if shouleRetry(err) {
+			if shouldRetry(err) {
 				time.Sleep(time.Millisecond * time.Duration(retry*retry))
 				lastErr = err
 				continue
@@ -65,7 +65,7 @@ func GetAssetVulIDByAssetID(assetID string) (*DbAssetVul, error) {
 		}
 	}
 
-	if lastErr != nil && shouleRetry(lastErr) {
+	if lastErr != nil && shouldRetry(lastErr) {
 		return nil, lastErr
 	}
 
@@ -194,7 +194,7 @@ func GetMatchedAssets(vulMap map[string]*DbVulAsset, assetsMap map[string][]stri
 		return nil, err
 	}
 
-	// part 2: vulnerablities
+	// part 2: vulnerabilities
 	// extract packages belong to matched assets
 	assetView.Vuls = make([]*api.RESTVulnerabilityAssetV2, 0)
 	for _, vul := range vulMap {
@@ -567,7 +567,7 @@ func _getWorkloadsMeta(allAssets utils.Set) (map[string]*api.RESTWorkloadAsset, 
 	for retry := 0; retry < 50; retry++ {
 		rows, err := dbHandle.Query(statement, args...)
 		if err != nil {
-			if shouleRetry(err) {
+			if shouldRetry(err) {
 				time.Sleep(time.Millisecond * time.Duration(retry*retry))
 				lastErr = err
 				continue
@@ -588,7 +588,7 @@ func _getWorkloadsMeta(allAssets utils.Set) (map[string]*api.RESTWorkloadAsset, 
 		break
 	}
 
-	if lastErr != nil && shouleRetry(lastErr) {
+	if lastErr != nil && shouldRetry(lastErr) {
 		return nil, lastErr
 	}
 
@@ -613,7 +613,7 @@ func _getNodesMeta(allAssets utils.Set) (map[string]*api.RESTHostAsset, error) {
 	for retry := 0; retry < 50; retry++ {
 		rows, err := dbHandle.Query(statement, args...)
 		if err != nil {
-			if shouleRetry(err) {
+			if shouldRetry(err) {
 				time.Sleep(time.Millisecond * time.Duration(retry*retry))
 				lastErr = err
 				continue
@@ -633,7 +633,7 @@ func _getNodesMeta(allAssets utils.Set) (map[string]*api.RESTHostAsset, error) {
 		break
 	}
 
-	if lastErr != nil && shouleRetry(lastErr) {
+	if lastErr != nil && shouldRetry(lastErr) {
 		return nil, lastErr
 	}
 
@@ -658,7 +658,7 @@ func _getPlatformsMeta(allAssets utils.Set) (map[string]*api.RESTPlatformAsset, 
 	for retry := 0; retry < 50; retry++ {
 		rows, err := dbHandle.Query(statement, args...)
 		if err != nil {
-			if shouleRetry(err) {
+			if shouldRetry(err) {
 				time.Sleep(time.Millisecond * time.Duration(retry*retry))
 				lastErr = err
 				continue
@@ -678,7 +678,7 @@ func _getPlatformsMeta(allAssets utils.Set) (map[string]*api.RESTPlatformAsset, 
 		break
 	}
 
-	if lastErr != nil && shouleRetry(lastErr) {
+	if lastErr != nil && shouldRetry(lastErr) {
 		return nil, lastErr
 	}
 
@@ -703,7 +703,7 @@ func _getImagesMeta(allAssets utils.Set) (map[string]*api.RESTImageAsset, error)
 	for retry := 0; retry < 50; retry++ {
 		rows, err := dbHandle.Query(statement, args...)
 		if err != nil {
-			if shouleRetry(err) {
+			if shouldRetry(err) {
 				time.Sleep(time.Millisecond * time.Duration(retry*retry))
 				lastErr = err
 				continue
@@ -723,7 +723,7 @@ func _getImagesMeta(allAssets utils.Set) (map[string]*api.RESTImageAsset, error)
 		break
 	}
 
-	if lastErr != nil && shouleRetry(lastErr) {
+	if lastErr != nil && shouldRetry(lastErr) {
 		return nil, lastErr
 	}
 
@@ -1012,7 +1012,7 @@ func GenQueryID() (string, error) {
 	return queryID, nil
 }
 
-func vaildateQueryID(queryID string) error {
+func validateQueryID(queryID string) error {
 	invalidToken := errors.New("invalid query token")
 	if len(queryID) != queryIdLen*2 {
 		return invalidToken
@@ -1066,7 +1066,7 @@ func GetAssetQuery(r *http.Request) (*AssetQueryFilter, error) {
 
 func CreateImageAssetSession(allowed map[string]utils.Set, queryFilter *AssetQueryFilter) (int, []*api.AssetCVECount, error) {
 	if queryFilter != nil {
-		if err := vaildateQueryID(queryFilter.QueryID); err != nil {
+		if err := validateQueryID(queryFilter.QueryID); err != nil {
 			return 0, nil, err
 		}
 	}

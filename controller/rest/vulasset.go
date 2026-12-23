@@ -122,9 +122,9 @@ func createVulAssetSessionV2(w http.ResponseWriter, r *http.Request) {
 
 	// save to session temp table
 	start = time.Now()
-	err = db.CeateSessionVulAssetTable(queryFilter.QueryID, true)
+	err = db.CreateSessionVulAssetTable(queryFilter.QueryID, true)
 	if err != nil {
-		log.WithFields(log.Fields{"err": err}).Error("CeateSessionVulAssetTable error")
+		log.WithFields(log.Fields{"err": err}).Error("CreateSessionVulAssetTable error")
 		restRespErrorMessage(w, http.StatusInternalServerError, api.RESTErrInvalidRequest, err.Error())
 		return
 	}
@@ -184,7 +184,7 @@ func createVulAssetSessionV2(w http.ResponseWriter, r *http.Request) {
 func createRequestInConsul(acc *access.AccessControl, login *loginSession, reqType int, queryID string, filterVul *api.VulQueryFilterViewModel, filterAsset *api.AssetQueryFilterViewModel) error {
 	loginType := login.loginType
 
-	// for backward compatiable
+	// for backward compatible
 	if filterVul == nil {
 		filterVul = &api.VulQueryFilterViewModel{}
 	}
@@ -359,7 +359,7 @@ func _createVulQuerySession(qsr *api.QuerySessionRequest) error {
 	}
 
 	// save to session temp table
-	err = db.CeateSessionVulAssetTable(queryFilter.QueryID, true)
+	err = db.CreateSessionVulAssetTable(queryFilter.QueryID, true)
 	if err != nil {
 		return err
 	}

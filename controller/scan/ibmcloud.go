@@ -41,18 +41,18 @@ type authToken struct {
 func (r *ibmcloud) newApiClient(password, ibmTokenUrl string) error {
 	var err error
 	r.apiClient = newHttpClient(r.proxy)
-	if err = r.aquireToken(password, ibmTokenUrl); err == nil {
+	if err = r.acquireToken(password, ibmTokenUrl); err == nil {
 		return nil
 	}
 	if strings.Contains(err.Error(), "x509:") {
 		r.apiClient = newHttpClient(r.proxy)
-		return r.aquireToken(password, ibmTokenUrl)
+		return r.acquireToken(password, ibmTokenUrl)
 	} else {
 		return err
 	}
 }
 
-func (r *ibmcloud) aquireToken(password, ibmTokenUrl string) error {
+func (r *ibmcloud) acquireToken(password, ibmTokenUrl string) error {
 	params := url.Values{}
 	params.Add("grant_type", grantType)
 	params.Add("apikey", password)
@@ -76,7 +76,7 @@ func (r *ibmcloud) aquireToken(password, ibmTokenUrl string) error {
 	defer response.Body.Close()
 
 	if response.StatusCode != http.StatusOK {
-		smd.scanLog.WithFields(log.Fields{"StatusCode": response.StatusCode}).Debug("aquire token fail")
+		smd.scanLog.WithFields(log.Fields{"StatusCode": response.StatusCode}).Debug("acquire token fail")
 		return fmt.Errorf("fail to get the IBM Cloud IAM access token")
 	}
 
@@ -170,7 +170,7 @@ func (r *ibmcloud) GetRepoList(org, name string, limit int) ([]*share.CLUSImage,
 	return repos, nil
 }
 
-func (r *ibmcloud) GetTagList(doamin, repo, tag string) ([]string, error) {
+func (r *ibmcloud) GetTagList(domain, repo, tag string) ([]string, error) {
 	smd.scanLog.Debug("")
 	images, ok := r.images[repo]
 	if !ok {

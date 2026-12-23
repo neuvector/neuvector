@@ -310,7 +310,7 @@ func checkGroupRolesMapping(oldSettings, newSettings []*share.GroupRoleMapping, 
 		}
 	}
 
-	// remove emtpy entries and still keep the order specified by caller
+	// remove empty entries and still keep the order specified by caller
 	emptySlotIdx := -1
 	for idx, gmr := range newSettings {
 		if gmr != nil {
@@ -1134,7 +1134,7 @@ func handlerServerCreate(w http.ResponseWriter, r *http.Request, ps httprouter.P
 			return
 		}
 
-		restRespSuccess(w, r, nil, acc, login, &rconf, fmt.Sprintf("Create SMAL server '%v'", rs.Name))
+		restRespSuccess(w, r, nil, acc, login, &rconf, fmt.Sprintf("Create SAML server '%v'", rs.Name))
 	} else if rs.OIDC != nil {
 		coidc := &share.CLUSServerOIDC{
 			Scopes: auth.DefaultOIDCScopes,

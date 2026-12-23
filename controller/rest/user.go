@@ -142,7 +142,7 @@ func handlerUserCreate(w http.ResponseWriter, r *http.Request, ps httprouter.Par
 	}
 
 	// 1. Only fedAdmin can create users with fedAdmin/fedReader role (on master cluster)
-	// 2. For every domain that a namespace user is in, the creater must have PERM_AUTHORIZATION(modify) permission in the domain
+	// 2. For every domain that a namespace user is in, the creator must have PERM_AUTHORIZATION(modify) permission in the domain
 	user := share.CLUSUser{
 		Fullname:    utils.MakeUserFullname("", username),
 		Username:    username,
@@ -407,7 +407,7 @@ func handlerSelfUserShow(w http.ResponseWriter, r *http.Request, ps httprouter.P
 		log.WithError(err).Warn("failed to get user permissions")
 	}
 
-	// collect all top-level permissions from role/extraPermits for global domain on remote managed clsuters
+	// collect all top-level permissions from role/extraPermits for global domain on remote managed clusters
 	if user.RemoteRolePermits != nil {
 		role := api.UserRoleNone
 		extraPermits := share.NvPermissions{}
@@ -793,7 +793,7 @@ func handlerUserConfig(w http.ResponseWriter, r *http.Request, ps httprouter.Par
 			delete(newRoleDomains, newRole)
 
 			// If configuring myself, no authz needed if role not changed; if not myself, authz has been done.
-			// For every domain that a user is in, the creater must have PERM_AUTHORIZATION(modify) permission in the domain
+			// For every domain that a user is in, the creator must have PERM_AUTHORIZATION(modify) permission in the domain
 			if roleModUser, roleModified := applyRoleChange(user, ruser); roleModified {
 				log.WithFields(log.Fields{
 					"acc":        acc,
@@ -1442,7 +1442,7 @@ func handlerApikeyCreate(w http.ResponseWriter, r *http.Request, ps httprouter.P
 	}
 
 	// 1. Only fedAdmin can create users with fedAdmin/fedReader role (on master cluster)
-	// 2. For every domain that a namespace user is in, the creater must have PERM_AUTHORIZATION(modify) permission in the domain
+	// 2. For every domain that a namespace user is in, the creator must have PERM_AUTHORIZATION(modify) permission in the domain
 
 	// Generate secret key
 	var apikey share.CLUSApikey

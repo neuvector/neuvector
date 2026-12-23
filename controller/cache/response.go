@@ -169,7 +169,7 @@ func responseRuleConfigUpdate(nType cluster.ClusterNotifyType, key string, value
 				if gc, ok := groupCacheMap[rule.Group]; ok {
 					gc.usedByResponseRules.Add(rule.ID)
 				} else {
-					// Could happend at startup or joining the cluster, watch could return
+					// Could happen at startup or joining the cluster, watch could return
 					// policy update before group
 					gc = initGroupCache(rule.CfgType, rule.Group)
 					gc.usedByResponseRules.Add(rule.ID)
@@ -450,7 +450,7 @@ func responseRuleLookup(desc *eventDesc) {
 						}).Error("workload is already quarantined")
 					} else {
 						log.WithFields(log.Fields{
-							"wrokload": wlc.workload.ID, "event": desc.event, "rule": id,
+							"workload": wlc.workload.ID, "event": desc.event, "rule": id,
 						}).Debug("Need quarantine")
 
 						var cconf share.CLUSWorkloadConfig

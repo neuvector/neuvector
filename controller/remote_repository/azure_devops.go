@@ -28,7 +28,7 @@ const (
 )
 
 // Get Refs Schema
-type AzureDevopsApi_RefsReponse struct {
+type AzureDevopsApi_RefsResponse struct {
 	Value []AzureDevopsApi_Ref `json:"value"`
 }
 
@@ -117,7 +117,7 @@ func (exp *azureDevopsExport) getRef() (AzureDevopsApi_Ref, error) {
 		return AzureDevopsApi_Ref{}, fmt.Errorf("could not read response bytes: %w", err)
 	}
 
-	var resp AzureDevopsApi_RefsReponse
+	var resp AzureDevopsApi_RefsResponse
 	err = json.Unmarshal(responseBytes, &resp)
 	if err != nil {
 		return AzureDevopsApi_Ref{}, fmt.Errorf("could not unmarshal response json: %w", err)

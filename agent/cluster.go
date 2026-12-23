@@ -218,7 +218,7 @@ func logWorkload(ev share.TLogEvent, wl *share.CLUSWorkload, msg *string) {
 var snapshotIndex int
 
 func memorySnapshot(usage uint64) {
-	if agentEnv.autoProfieCapture > 0 {
+	if agentEnv.autoProfileCapture > 0 {
 		log.WithFields(log.Fields{"usage": usage}).Debug()
 		if usage > agentEnv.peakMemoryUsage {
 			agentEnv.peakMemoryUsage = usage + agentEnv.snapshotMemStep // level up
@@ -228,7 +228,7 @@ func memorySnapshot(usage uint64) {
 				label = strconv.Itoa(snapshotIndex)
 			}
 			log.WithFields(log.Fields{"label": label, "next": agentEnv.peakMemoryUsage}).Debug()
-			utils.PerfSnapshot(Agent.Pid, agentEnv.memoryLimit, agentEnv.autoProfieCapture, usage, share.SnaphotFolder, Agent.ID, "enf.", label)
+			utils.PerfSnapshot(Agent.Pid, agentEnv.memoryLimit, agentEnv.autoProfileCapture, usage, share.SnaphotFolder, Agent.ID, "enf.", label)
 		}
 	}
 }

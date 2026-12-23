@@ -327,7 +327,7 @@ static int http_parse_request(http_ctx_t *ctx, uint8_t *ptr, int len)
     }
 
     // check couchbase
-    /* If server side ep is already marked as couchbase, ep's applicaiton should be already assigned.
+    /* If server side ep is already marked as couchbase, ep's application should be already assigned.
     if ((ctx->p->ep->couchbase_svr && (ctx->p->session->flags & DPI_SESS_FLAG_INGRESS)) &&
         is_couchbase_request(part[1].start, part[1].end - part[1].start)) {
         dpi_ep_set_app(ctx->p, 0, DPI_APP_COUCHBASE);

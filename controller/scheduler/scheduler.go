@@ -261,7 +261,7 @@ func (s *Schd) taskWorker() {
 }
 
 func (s *Schd) Init() {
-	// Make chanel size 2 just to be safe. May not be necessary.
+	// Make channel size 2 just to be safe. May not be necessary.
 	s.notifyChan = make(chan bool, 2)
 	go s.taskWorker()
 }

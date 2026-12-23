@@ -22,17 +22,17 @@ const githubRepoContentUrl = "https://api.github.com/repos/%s/%s/contents/%s"
 
 const ErrGitHubRateLimitReached = "github rate limit reached"
 
-type gitHubAPI_Comitter struct {
+type gitHubAPI_Committer struct {
 	Name  string `json:"name"`
 	Email string `json:"email"`
 }
 
 type gitHubAPI_PutRepoContent_RequestBody struct {
-	Message   string             `json:"message"`
-	Branch    string             `json:"branch"`
-	Committer gitHubAPI_Comitter `json:"comitter"`
-	Content   string             `json:"content"`
-	SHA       string             `json:"sha"`
+	Message   string              `json:"message"`
+	Branch    string              `json:"branch"`
+	Committer gitHubAPI_Committer `json:"committer"`
+	Content   string              `json:"content"`
+	SHA       string              `json:"sha"`
 }
 
 type gitHubAPI_GetRepoContent_ResponseBody struct {
@@ -83,7 +83,7 @@ func (exp GitHubExport) Do() error {
 
 	requestBody := gitHubAPI_PutRepoContent_RequestBody{
 		Message: exp.commitMessage,
-		Committer: gitHubAPI_Comitter{
+		Committer: gitHubAPI_Committer{
 			Name:  exp.committer.name,
 			Email: exp.committer.email,
 		},

@@ -1724,7 +1724,7 @@ func TestRBACRancherSSOMixedClusterRole(t *testing.T) {
 		)
 
 		//------ [3] add 3rd rancher cluster role that has write permission on global domain
-		// it's not "cattle-globalrole-gr-xxxxxxx" k8s clusterrole & user "u-william-1" is mapped to fedReader role + some write permision
+		// it's not "cattle-globalrole-gr-xxxxxxx" k8s clusterrole & user "u-william-1" is mapped to fedReader role + some write permission
 		// fedReader role is moved to permissions because there is write permission
 		crName3 := "rt-abc13-9"
 		objCR3 := &rbacv1.ClusterRole{
@@ -1774,7 +1774,7 @@ func TestRBACRancherSSOMixedClusterRole(t *testing.T) {
 		)
 
 		//------ [4] add 4th rancher cluster role that has admin role on global domain
-		// it's not "cattle-globalrole-gr-xxxxxxx" k8s clusterrole & user "u-william-1" is mapped to fedReader role + admin role + some write permision
+		// it's not "cattle-globalrole-gr-xxxxxxx" k8s clusterrole & user "u-william-1" is mapped to fedReader role + admin role + some write permission
 		// global domain is "admin" & PERMS_FED_READ permission(not fedReader role) is moved to permissions
 		crName4 := "rt-abc14-9"
 		objCR4 := &rbacv1.ClusterRole{

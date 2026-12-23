@@ -168,7 +168,7 @@ func TestRoleCreateDelete(t *testing.T) {
 	// Check deleted role by REST
 	w = restCall("GET", "/v1/user_role/"+data.Config.Name, nil, api.UserRoleAdmin)
 	if w.status != http.StatusNotFound {
-		t.Fatalf("Suprised to get role: status=%v.", w.status)
+		t.Fatalf("Surprised to get role: status=%v.", w.status)
 	}
 
 	names = []string{api.UserRoleAdmin, api.UserRoleReader, api.UserRoleFedAdmin, api.UserRoleFedReader, api.UserRoleIBMSA, api.UserRoleCIOps, api.UserRoleNone}
@@ -209,7 +209,7 @@ func TestRoleAllPermissionsEnabledCustomRole(t *testing.T) {
 	clusHelper.SetCacheMockCallback(share.CLUSConfigUserRoleStore, cache.MockUserRoleConfigUpdate)
 
 	var obj share.CLUSAgent
-	nvURIs := map[string][]string{ // key is http verb, value is URIs with the sme verb
+	nvURIs := map[string][]string{ // key is http verb, value is URIs with the same verb
 		"GET": {
 			"/v1/meter", // test this API as all the following handlers call authDebugCaller(w, acc, login) too
 			/*"/v1/enforcer/:id/probe_summary",
@@ -240,7 +240,7 @@ func TestRoleAllPermissionsEnabledCustomRole(t *testing.T) {
 		},*/
 	}
 
-	fedURIs1 := map[string][]string{ // key is http verb, value is URIs with the sme verb
+	fedURIs1 := map[string][]string{ // key is http verb, value is URIs with the same verb
 		// all the following APIs require admin role
 		"POST": {
 			"/v1/fed/promote",
@@ -257,7 +257,7 @@ func TestRoleAllPermissionsEnabledCustomRole(t *testing.T) {
 		},
 	}
 
-	fedURIs2 := map[string][]string{ // key is http verb, value is URIs with the sme verb
+	fedURIs2 := map[string][]string{ // key is http verb, value is URIs with the same verb
 		// the following APIs require fedAdmin role
 		"POST": {
 			"/v1/fed/demote",
@@ -828,7 +828,7 @@ func TestUserWithCustomRole(t *testing.T) {
 	}
 	// in unittest, we can check if the user login is kicked only by checking the size of loginSessions
 	if len(loginSessions) != 0 {
-		t.Fatalf("Not kicked after chaning its own user role: len=%+v.", len(loginSessions))
+		t.Fatalf("Not kicked after changing its own user role: len=%+v.", len(loginSessions))
 	}
 
 	w = login(userData.User.Fullname, userData.User.Password)

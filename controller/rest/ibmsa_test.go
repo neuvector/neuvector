@@ -200,7 +200,7 @@ func TestIBMSAIntegration(t *testing.T) {
 	}
 
 	k8sPlatform = true                // so that we could test admission control's handler
-	nvURIs403 := map[string][]string{ // key is http verb, value is URIs with the sme verb
+	nvURIs403 := map[string][]string{ // key is http verb, value is URIs with the same verb
 		"GET": {
 			"/v1/meter",
 			"/v1/scan/config",
@@ -225,7 +225,7 @@ func TestIBMSAIntegration(t *testing.T) {
 			"/v1/session",
 		},
 	}
-	nvURIs404 := map[string][]string{ // key is http verb, value is URIs with the sme verb
+	nvURIs404 := map[string][]string{ // key is http verb, value is URIs with the same verb
 		"GET": {
 			"/v1/controller/:id/config", // this is gets 404 because the specified controller is not found
 			"/v1/log/threat/abc",        // this returns 404 because we don't return 403 for those objects, like Threat, that support domain permission
@@ -238,7 +238,7 @@ func TestIBMSAIntegration(t *testing.T) {
 		http.StatusForbidden: nvURIs403,
 		http.StatusNotFound:  nvURIs404,
 	}
-	// Check if this token for ibmsa user can access any resource in NV (expection: NO)
+	// Check if this token for ibmsa user can access any resource in NV (expectation: NO)
 	for statusCode, nvURIs := range nvURIsAll {
 		for verb, URIs := range nvURIs {
 			for _, uri := range URIs {

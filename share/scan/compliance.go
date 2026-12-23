@@ -2914,7 +2914,7 @@ func GetComplianceMeta(version string) ([]api.RESTBenchMeta, map[string]api.REST
 
 func InitImageBenchMeta() ([]api.RESTBenchMeta, map[string]api.RESTBenchMeta) {
 	PrepareBenchMeta(dockerImageCISItems, imageBenchMetaMap)
-	updatImageBenchMetasFromMap(&imageBenchMetas, imageBenchMetaMap)
+	updateImageBenchMetasFromMap(&imageBenchMetas, imageBenchMetaMap)
 	return imageBenchMetas, imageBenchMetaMap
 }
 
@@ -2977,7 +2977,7 @@ func updateComplianceMetasFromMap(metas *[]api.RESTBenchMeta, metaMap map[string
 	sort.Slice(*metasV2, func(i, j int) bool { return (*metasV2)[i].TestNum < (*metasV2)[j].TestNum })
 }
 
-func updatImageBenchMetasFromMap(slice *[]api.RESTBenchMeta, metaMap map[string]api.RESTBenchMeta) {
+func updateImageBenchMetasFromMap(slice *[]api.RESTBenchMeta, metaMap map[string]api.RESTBenchMeta) {
 	*slice = make([]api.RESTBenchMeta, 0, len(metaMap))
 	for _, item := range metaMap {
 		*slice = append(*slice, item)
@@ -3218,7 +3218,7 @@ func updateImageBenchWithPrimeConfig(primeConfig string, params *UpdateConfigPar
 			return successUpdate
 		}
 	}
-	updatImageBenchMetasFromMap(params.Metas, params.MetaMap)
+	updateImageBenchMetasFromMap(params.Metas, params.MetaMap)
 	successUpdate = true
 	return successUpdate
 }

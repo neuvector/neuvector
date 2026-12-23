@@ -130,7 +130,7 @@ type NvSecurityParse struct {
 	FedConfig         *api.RESTCrdFedConfig          // fed config(webhooks) defined by this crd object
 	DlpSensorCfg      *api.RESTDlpSensorConfig       // dlp sensor defined by this crd object
 	WafSensorCfg      *api.RESTWafSensorConfig       // waf sensor defined by this crd object
-	VulnProfileCfg    *NvCrdVulnProfileConfig        // vulerability profile defined by this crd object
+	VulnProfileCfg    *NvCrdVulnProfileConfig        // vulnerability profile defined by this crd object
 	CompProfileCfg    *NvCrdCompProfileConfig        // compliance profile defined by this crd object
 	Uid               string                         // Metadata.Uid from AdmissionReview request
 	CfgType           share.TCfgType

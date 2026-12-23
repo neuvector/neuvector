@@ -222,7 +222,7 @@ func (p *Probe) addProcessPool(pid, ppid int) (*procContainer, bool) {
 
 // ///
 func (p *Probe) isDockerDaemonProcess(proc *procInternal, id string) bool {
-	if id == "" { // host porcesses
+	if id == "" { // host processes
 		if global.RT.IsRuntimeProcess(proc.pname, nil) {
 			// skip: runtime processes
 			return true
@@ -347,7 +347,7 @@ func (p *Probe) checkProcAppPorts(c *procContainer, rateLimit bool) bool {
 				continue
 			}
 
-			// retrive while the probe is set
+			// retrieve while the probe is set
 			if socketTbl == nil {
 				socketTbl = osutil.GetContainerSocketTable(c.rootPid)
 				// no session: skip below all probes
@@ -590,7 +590,7 @@ func (p *Probe) removeProcessInContainer(pid int, id string) {
 			return
 		}
 
-		// retrive the rootPid
+		// retrieve the rootPid
 		if c.rootPid == 0 {
 			c.rootPid = p.getContainerPid(c.id)
 			if id == p.selfID {
@@ -635,7 +635,7 @@ func (p *Probe) removeProcessInContainer(pid int, id string) {
 			}
 		}
 
-		// TODO: what if the container was removed, does it need to remove all netwroking references?
+		// TODO: what if the container was removed, does it need to remove all networking references?
 		for _, papp := range c.portsMap {
 			if papp.Pids.Contains(pid) {
 				papp.Pids.Remove(pid)
@@ -731,7 +731,7 @@ func (p *Probe) isSuspiciousProcess(proc *procInternal, id string) (*suspicProcI
 		proc.action = share.PolicyActionCheckApp // tag it
 		return info, ok
 	} else {
-		// keep tracing on target suspicous tree
+		// keep tracing on target suspicious tree
 		if proc.action == share.PolicyActionCheckApp { // parent is suspicious
 			proc.riskyChild = true
 			return suspicProcMap[proc.riskType], true
@@ -788,7 +788,7 @@ func (p *Probe) evalNewRunningApp(pid int) {
 	c := p.pidContainerMap[pid]
 	proc, ok := p.pidProcMap[pid] // bottom-line
 	if ok {
-		// the same pid might go throuth here twice, do not change its tag
+		// the same pid might go through here twice, do not change its tag
 		if proc.action != share.PolicyActionCheckApp {
 			if pproc, okp := p.pidProcMap[proc.ppid]; okp {
 				proc.riskyChild = pproc.action == share.PolicyActionCheckApp
@@ -944,7 +944,7 @@ func (p *Probe) isSudoChild(proc *procInternal) bool {
 	}
 
 	ppid := proc.pid          // include itself
-	for i := 0; i < 10; i++ { // look up 10 ancesters
+	for i := 0; i < 10; i++ { // look up 10 ancestors
 		if pp, ok := p.isSudo(ppid); ok {
 			return true
 		} else {
@@ -1167,7 +1167,7 @@ func (p *Probe) handleProcFork(pid, ppid int, name string) (inContainer bool, pc
 				if c1, ok := p.addContainerCandidateFromProc(proc); ok {
 					insideContainer = c1.id != ""
 				} else { // a hole by reBuiltProcessTables
-					//	log.WithFields(log.Fields{"pid": pid, "ppid": ppid}).Debug("PROC: Process not in conatiner map")
+					//	log.WithFields(log.Fields{"pid": pid, "ppid": ppid}).Debug("PROC: Process not in container map")
 					insideContainer = false // assume
 				}
 			}
@@ -1675,7 +1675,7 @@ func (p *Probe) addContainerCandidate(proc *procInternal, scanMode bool) (*procC
 		return nil, -1 // not ready
 	}
 
-	// In container-in-container enviroment, the id should be container-in-container type.
+	// In container-in-container environment, the id should be container-in-container type.
 	if p.containerInContainer && !containerInContainer {
 		//put parent container processes into host
 		id = ""
@@ -1963,7 +1963,7 @@ func (p *Probe) evaluateApplication(proc *procInternal, id string, bKeepAlive bo
 	}
 
 	// the very first parent, update a decision (allow or checkApp),
-	// (1) "checkApp" behaves the same reponding action as the "deny" among different policy modes
+	// (1) "checkApp" behaves the same responding action as the "deny" among different policy modes
 	// (2) "checkApp" (including children) will not enter the "learned" process group.
 	// it lasts for its whole life until the calling updateCurrentRiskyAppRule() from upper layer
 	if risky && action == share.PolicyActionAllow {
@@ -2203,7 +2203,7 @@ func (p *Probe) CheckDNSTunneling(ids []string, clientPort share.CLUSProtoPort, 
 				for pid := range pa.Pids.Iter() {
 					if ok, tun := osutil.CheckProcessOpenDevTun(pid.(int)); ok {
 						if proc, ok := p.pidProcMap[pid.(int)]; ok && (proc.reported&dnsTunnelReported) == 0 {
-							msg := "Tunnel detected: dns tunneling with openning " + tun
+							msg := "Tunnel detected: dns tunneling with opening " + tun
 							if proc.user == "" {
 								proc.user = p.getUserName(proc.pid, proc.euid)
 							}
@@ -2491,7 +2491,7 @@ func (p *Probe) isProcessException(proc *procInternal, group, id string, bParent
 		return true
 	}
 
-	// maintainance jobs running from runtime engine
+	// maintenance jobs running from runtime engine
 	if bRtProcP {
 		switch proc.name {
 		case "busybox":
@@ -2523,7 +2523,7 @@ func (p *Probe) isProcessException(proc *procInternal, group, id string, bParent
 		return true
 	}
 
-	// maintainance jobs running from node
+	// maintenance jobs running from node
 	if bParentHostProc {
 		// CNI commands from node
 		if p.isAllowCniCommand(proc.ppath) {
@@ -2596,7 +2596,7 @@ func (p *Probe) procProfileEval(id string, proc *procInternal, bKeepAlive bool) 
 	nShellCmd := p.isShellScript(id, proc)
 	mode, baseline, derivedGroup, svcGroup, allowSuspicious, err := p.procPolicyLookupFunc(id, proc.riskType, proc.pname, proc.ppath, proc.pid, proc.pgid, nShellCmd, pp)
 	if err != nil {
-		// add conatiner task has not established yet
+		// add container task has not established yet
 		// log.WithFields(log.Fields{"name": proc.name, "error": err}).Debug("PROC:")
 		return share.PolicyActionAllow, false // assuming it is allowed so far
 	}
@@ -2807,7 +2807,7 @@ func (p *Probe) addProcHistory(id string, proc *procInternal, bFromMonitor bool)
 	p.procHistoryMap[id] = histProc
 }
 
-// Patch for newly created conatiners, not for host
+// Patch for newly created containers, not for host
 func (p *Probe) PutBeginningProcEventsBackToWork(id string) int {
 	var cnt int
 
@@ -2826,7 +2826,7 @@ func (p *Probe) PutBeginningProcEventsBackToWork(id string) int {
 			}
 
 			// log.WithFields(log.Fields{"proc": proc, "id": id}).Debug("PROC:")
-			//  Skip the inherted actions from parents.
+			//  Skip the inherited actions from parents.
 			//  These processes has not been justified by policy, all the actions and riskinfo are default values
 			//  assume no ousiders during the initial stage, only justify insider processes
 			if pp, ok := p.pidProcMap[proc.pid]; ok {
@@ -2955,7 +2955,7 @@ func (p *Probe) evaluateApp(pid int, id string, bReScanCgroup bool) {
 					}
 				}
 
-				// No need to inhert parent's action. Done at the evalNewRunningApp()
+				// No need to inherit parent's action. Done at the evalNewRunningApp()
 				p.evaluateApplication(proc, idn, true)
 			}
 		}
@@ -3042,7 +3042,7 @@ var commonShellName map[string]string = map[string]string{
 }
 
 func (p *Probe) isShellScript(id string, proc *procInternal) int {
-	if id != "" { // TODO: could remove and apply to all conatiners later
+	if id != "" { // TODO: could remove and apply to all containers later
 		return 0
 	}
 

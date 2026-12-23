@@ -88,7 +88,7 @@ static void postgresql_parser(dpi_packet_t *p)
         return;
     }
     //reference to interfaces/libpq/fe-connect.c and fe-protocol3.c in postgre src
-    //check server respone, S for support ssl, N for not
+    //check server response, S for support ssl, N for not
     uint8_t type = ptr[0]; 
     uint32_t length;
     if (dpi_is_parser_final(p)) {
@@ -185,7 +185,7 @@ static void postgresql_parser(dpi_packet_t *p)
             } else if (length == 8 && tag == POSTGRESQL_SSL_REQUEST) {
                 data->ssl_request     = 1;
             } else if (tag == POSTGRESQL_STARTUP_MESSAGE) {
-                //only support protocal 3.0
+                //only support protocol 3.0
                 data->startup_message = 1;
             } else {
                 dpi_fire_parser(p);

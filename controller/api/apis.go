@@ -616,7 +616,7 @@ type RESTUser struct {
 	LastLoginTimeStamp    int64                  `json:"last_login_timestamp"`
 	LastLoginAt           string                 `json:"last_login_at"`
 	LoginCount            uint32                 `json:"login_count"`
-	BlockedForFailedLogin bool                   `json:"blocked_for_failed_login"`     // if the user is blocked for too mnay failed login
+	BlockedForFailedLogin bool                   `json:"blocked_for_failed_login"`     // if the user is blocked for too many failed login
 	BlockedForPwdExpired  bool                   `json:"blocked_for_password_expired"` // if the user is blocked for expired password
 	PwdResettable         bool                   `json:"password_resettable"`          // if the user's password can be reset by the current login user
 }
@@ -2451,7 +2451,7 @@ type RESTScanSecret struct {
 
 type RESTScanSetIdPerm struct {
 	Type     string `json:"type"`     // the set id descriptions
-	Evidence string `json:"evidence"` // file atributes
+	Evidence string `json:"evidence"` // file attributes
 	File     string `json:"path"`     // file path
 }
 
@@ -3312,7 +3312,7 @@ type RESTWafCriteriaEntry struct {
 }
 
 type RESTWafRule struct {
-	Name     string                 `json:"name"` // simple rule anme
+	Name     string                 `json:"name"` // simple rule name
 	ID       uint32                 `json:"id"`
 	Patterns []RESTWafCriteriaEntry `json:"patterns"`
 	CfgType  string                 `json:"cfg_type"`
@@ -4149,7 +4149,7 @@ func (g *RESTRemoteRepository_GitHubConfigConfig) IsValid() bool {
 }
 
 type RESTRemoteRepositoryConfig struct {
-	// Provider is unchangable
+	// Provider is unchangeable
 	Nickname                 string                                   `json:"nickname"`
 	Comment                  *string                                  `json:"comment"`
 	Enable                   *bool                                    `json:"enable"`

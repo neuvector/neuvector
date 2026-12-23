@@ -1571,7 +1571,7 @@ func isAdmissionRuleMet(admResObject *nvsysadmission.AdmResObject, c *nvsysadmis
 
 	if hasCustomCriteria {
 		// handle custom criteria,
-		// OPA requres the data wrapped under "input" key
+		// OPA requires the data wrapped under "input" key
 		type AdmissionReviewWrapper struct {
 			Review *admissionv1beta1.AdmissionReview `json:"input"`
 		}
@@ -1711,7 +1711,7 @@ func sameNameCriteriaToString(ruleType string, criteria []*share.CLUSAdmRuleCrit
 			}
 		}
 		if str == "" {
-			opDsiplay := getOpDisplay(crt)
+			opDisplay := getOpDisplay(crt)
 
 			if crt.Type != "" {
 				crt.Name = crt.Type
@@ -1727,21 +1727,21 @@ func sameNameCriteriaToString(ruleType string, criteria []*share.CLUSAdmRuleCrit
 				case share.CriteriaOpContainsAll, share.CriteriaOpContainsAny, share.CriteriaOpNotContainsAny, share.CriteriaOpContainsOtherThan,
 					share.CriteriaOpRegexContainsAny, share.CriteriaOpRegexNotContainsAny:
 					if crt.Type == "customPath" {
-						str = fmt.Sprintf("(%s, %s %s {%s})", displayName, crt.Path, opDsiplay, crt.Value)
+						str = fmt.Sprintf("(%s, %s %s {%s})", displayName, crt.Path, opDisplay, crt.Value)
 					} else {
-						str = fmt.Sprintf("(%s %s {%s})", displayName, opDsiplay, crt.Value)
+						str = fmt.Sprintf("(%s %s {%s})", displayName, opDisplay, crt.Value)
 					}
 				case share.CriteriaOpRegex, share.CriteriaOpRegex_Deprecated:
-					str = fmt.Sprintf("(%s %s regex(%s) )", displayName, opDsiplay, crt.Value)
+					str = fmt.Sprintf("(%s %s regex(%s) )", displayName, opDisplay, crt.Value)
 				case share.CriteriaOpExist, share.CriteriaOpNotExist:
-					str = fmt.Sprintf("(%s, path %s %s)", displayName, crt.Path, opDsiplay)
+					str = fmt.Sprintf("(%s, path %s %s)", displayName, crt.Path, opDisplay)
 				case share.CriteriaOpContainsTagAny:
 					str = fmt.Sprintf("(the service account is bound to one of high risk role {%s})", formatRiskyRoleCriteriaMsg(crt.Value))
 				default:
 					if crt.Type == "customPath" {
-						str = fmt.Sprintf("(%s, value in %s %s %s)", displayName, crt.Path, opDsiplay, crt.Value)
+						str = fmt.Sprintf("(%s, value in %s %s %s)", displayName, crt.Path, opDisplay, crt.Value)
 					} else {
-						str = fmt.Sprintf("(%s %s %s)", displayName, opDsiplay, crt.Value)
+						str = fmt.Sprintf("(%s %s %s)", displayName, opDisplay, crt.Value)
 					}
 				}
 			}
@@ -2616,15 +2616,15 @@ func formatRiskyRoleCriteriaMsg(critValue string) string {
 }
 
 func isStorageClassNameCriterionMet(crt *share.CLUSAdmRuleCriterion, namespace string, c *nvsysadmission.AdmContainerInfo) (bool, bool) {
-	claimeNames := make([]string, 0)
+	claimNames := make([]string, 0)
 	for _, v := range c.Volumes {
 		if v.PersistentVolumeClaim != nil {
 			claimName := v.PersistentVolumeClaim.ClaimName
-			claimeNames = append(claimeNames, claimName)
+			claimNames = append(claimNames, claimName)
 		}
 	}
 
-	for _, claimName := range claimeNames {
+	for _, claimName := range claimNames {
 		scName, err := getStorageClassNameFromK8s(namespace, claimName)
 		if err == nil {
 			met, positive := isStringCriterionMet(crt, scName)
@@ -2632,7 +2632,7 @@ func isStorageClassNameCriterionMet(crt *share.CLUSAdmRuleCriterion, namespace s
 				return met, positive
 			}
 		} else {
-			log.WithFields(log.Fields{"claimeNames": claimeNames, "namespace": namespace, "claimName": claimName}).Debug("get sc name in PVC failed")
+			log.WithFields(log.Fields{"claimNames": claimNames, "namespace": namespace, "claimName": claimName}).Debug("get sc name in PVC failed")
 		}
 	}
 

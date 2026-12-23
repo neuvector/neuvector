@@ -148,7 +148,7 @@ func parseFilter(filters []string, config share.CLUSRegistryConfig) ([]*share.CL
 		// However, on the special case where the registry URL contains "{tweaked_subdomain}." , but not "{subdomain}." , as the prefix of hostname,
 		//  NV cannot tell what's the real {subdomain} value is because "{tweaked_subdomain}" could be totally irrevalent from "{subdomain}" literally.
 		// To solve this issue, characters '<' & '>' are allowed for org in the register filter configuration of JFrog registry server/subdomain mode.
-		// If user's JFrog registry URL must contain "{tweaked_subdomain}." as the prefix of hostname, user can spceify the real {subdomain} value by
+		// If user's JFrog registry URL must contain "{tweaked_subdomain}." as the prefix of hostname, user can specify the real {subdomain} value by
 		//  configuring registry filter like "<{subdomain}>/{repo}"
 		// This special prefix "<{subdomain}>/" in the registry filter tells NV what the real {subdomain} value is for JFrog registry server/subdomain mode.
 		invalidOrg := false
@@ -553,7 +553,7 @@ func handlerRegistryCreate(w http.ResponseWriter, r *http.Request, ps httprouter
 	}
 
 	// For every domain that a registry is in, the user must have PERM_REG_SCAN(modify) permission in the domain
-	// (use a copy object without parsed filters so that the registr's domains/creatorDomains are used for access control checking)
+	// (use a copy object without parsed filters so that the registry's domains/creatorDomains are used for access control checking)
 	configTemp := config
 	configTemp.ParsedFilters = nil
 	if !acc.AuthorizeOwn(&configTemp, nil) {
@@ -855,7 +855,7 @@ func handlerRegistryConfig(w http.ResponseWriter, r *http.Request, ps httprouter
 		}
 
 		// For every domain that a registry is in, the user must have PERM_REG_SCAN(modify) permission in the domain
-		// (use a copy object without parsed filters so that the registr's domains/creatorDomains are used for access control checking)
+		// (use a copy object without parsed filters so that the registry's domains/creatorDomains are used for access control checking)
 		configTemp := *config
 		configTemp.ParsedFilters = nil
 		if !acc.AuthorizeOwn(&configTemp, nil) {
@@ -1181,9 +1181,9 @@ func handlerRegistryDelete(w http.ResponseWriter, r *http.Request, ps httprouter
 	}
 
 	var cfgType share.TCfgType
-	// Need furthur authorize for namespace users
+	// Need further authorize for namespace users
 	// For every domain that a registry is in, the user must have PERM_REG_SCAN(modify) permission in the domain
-	// (use a copy object without parsed filters so that the registr's domains/creatorDomains are used for access control checking)
+	// (use a copy object without parsed filters so that the registry's domains/creatorDomains are used for access control checking)
 	if cc, _, err := clusHelper.GetRegistry(name, acc); cc == nil {
 		restRespNotFoundLogAccessDenied(w, login, err)
 		return

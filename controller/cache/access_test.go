@@ -34,7 +34,7 @@ func TestAccessResource(t *testing.T) {
 	idlist := utils.NewSet()
 	wls := cacher.GetAllWorkloads("", accReadAll, idlist)
 	if len(wls) != 2 {
-		t.Errorf("Expecte 2 containers, but returned %d \n", len(wls))
+		t.Errorf("Expected 2 containers, but returned %d \n", len(wls))
 	}
 
 	wls = cacher.GetAllWorkloads("", acc, idlist)
@@ -77,7 +77,7 @@ func TestAccessGroup(t *testing.T) {
 	}
 	gps := gpsSlice[0]
 	if len(gps) != 2 {
-		t.Errorf("Expecte 2 groups, but returned %d \n", len(gps))
+		t.Errorf("Expected 2 groups, but returned %d \n", len(gps))
 	}
 
 	gpsSlice = cacher.GetAllGroups(share.ScopeLocal, "", false, acc)

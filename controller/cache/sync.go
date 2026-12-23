@@ -100,7 +100,7 @@ func validateModifyIdx(catg int, modifyIdx uint64) bool {
 	if localIdx > modifyIdx {
 		log.WithFields(log.Fields{
 			"local idx": localIdx, "sync idx": modifyIdx, "sync": catg,
-		}).Error("data mis-alligned")
+		}).Error("data mis-aligned")
 		return false
 	} else {
 		return true
@@ -137,7 +137,7 @@ func GetSyncTxData(catgName string) []byte {
 	}
 
 	if msg == nil {
-		log.WithFields(log.Fields{"sync": catgName}).Error("unknow sync request")
+		log.WithFields(log.Fields{"sync": catgName}).Error("unknown sync request")
 		msg = &syncDataMsg{CatgName: catgName, ErrorCode: syncTxErrorNotSupported}
 	}
 
@@ -497,7 +497,7 @@ func syncCheck(isLeader bool) {
 		}).Debug("")
 		//sync consumes large memory, when cluster has large number of
 		//groups it affects cluster ramping up performance, so we ratelimit
-		//sync frequence based on number of GraphNodeCount
+		//sync frequency based on number of GraphNodeCount
 		if !lastSyncAt.IsZero() {
 			if ss.GraphNodeCount <= GraphNodeCountSmall {
 				if time.Since(lastSyncAt) < syncFreqSmall {

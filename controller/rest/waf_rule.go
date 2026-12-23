@@ -333,7 +333,7 @@ func validateWafRuleConfig(list []api.RESTWafRule) error {
 	return nil
 }
 
-// lock is alreay hold when call this function
+// lock is already hold when call this function
 // clusHelper.AcquireLock(share.CLUSLockPolicyKey, clusterLockWait)
 func createDefaultWafSensor() {
 	kv.CreateDefWafRules(true)

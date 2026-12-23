@@ -694,13 +694,13 @@ func (m *consulMethod) Exist(key string) (bool, error) {
 	return len(entries) > 0, nil
 }
 
-func (m *consulMethod) GetKeys(prefix, separater string) ([]string, error) {
+func (m *consulMethod) GetKeys(prefix, separator string) ([]string, error) {
 	c, err := m.getClient()
 	if err != nil {
 		return nil, err
 	}
 
-	keys, _, err := c.KV().Keys(prefix, separater, m.defaultQueryOption())
+	keys, _, err := c.KV().Keys(prefix, separator, m.defaultQueryOption())
 	if err != nil {
 		return nil, err
 	} else if keys == nil {
@@ -1006,7 +1006,7 @@ func (m *consulMethod) GetAllMembers() []ClusterMemberInfo {
 }
 
 func register(params map[string]interface{}, handler watch.HandlerFunc) *watch.WatchPlan {
-	// Params will be modifed in function watch.Parse(), so get the key first
+	// Params will be modified in function watch.Parse(), so get the key first
 	var key string
 	switch params["type"].(string) {
 	case "nodes":

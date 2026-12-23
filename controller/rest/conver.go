@@ -87,7 +87,7 @@ func handlerConverEndpointDelete(w http.ResponseWriter, r *http.Request, ps http
 	}
 
 	//	This endpoint delete function is hidden for now.
-	//	Because deleting one non-workload endpoint will delete converstaion
+	//	Because deleting one non-workload endpoint will delete conversation
 	//	from all other namespace to it as well, we will only allow superuser
 	//  to do this operation
 	if !acc.CanWriteCluster() {

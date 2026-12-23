@@ -303,7 +303,7 @@ func LeadChangeNotify(isLeader bool, leadAddr string) {
 	// the lead.
 	refreshLearnedGroupMembership()
 
-	// When lead change, synchonize states in case operation was missed
+	// When lead change, synchronize states in case operation was missed
 	syncLeftNVObjectsToCluster()
 	//NVSHAS-5914, During rolling upgrade remove the unmanaged workload
 	//drawn on network activity canvas related to host/tunnel ip.
@@ -2294,7 +2294,7 @@ func Init(ctx *Context, leader bool, leadAddr, restoredFedRole string) CacheInte
 	policyApplyIngress = global.ORCH.ApplyPolicyAtIngress()
 
 	// admissionRuleInit needs to be called before startWorkerThread so that
-	// we know whether we need to modify namesapce for admCtrl's namespaceSelector feature before orch watcher starts
+	// we know whether we need to modify namespace for admCtrl's namespaceSelector feature before orch watcher starts
 	admissionRuleInit()
 
 	startWorkerThread(ctx) // timer and orch channel

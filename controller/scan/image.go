@@ -169,7 +169,7 @@ type registryDriver interface {
 	Login(cfg *share.CLUSRegistryConfig) error
 	Logout(force bool)
 	GetRepoList(org, repo string, limit int) ([]*share.CLUSImage, error)
-	GetTagList(doamin, repo, tag string) ([]string, error)
+	GetTagList(domain, repo, tag string) ([]string, error)
 	GetAllImages() (map[share.CLUSImage][]string, error)
 	GetImageMeta(ctx context.Context, domain, repo, tag string) (*scanUtils.ImageInfo, share.ScanErrorCode)
 	ScanImage(scanner string, ctx context.Context, id, digest, repo, tag string, scanTypesRequired share.ScanTypeMap) *share.ScanResult
@@ -382,10 +382,10 @@ func (r *base) ScanImage(scanner string, ctx context.Context, id, digest, repo, 
 
 // --
 
-func filterRepos(repos []*share.CLUSImage, f *share.CLUSRegistryFilter, createrDomains []string, limit int) ([]*share.CLUSImage, error) {
+func filterRepos(repos []*share.CLUSImage, f *share.CLUSRegistryFilter, creatorDomains []string, limit int) ([]*share.CLUSImage, error) {
 	// Treat filter "*" (converted to .* already) specially, but Org being empty might not be acceptable
 	// for some registries.
-	matchAll := (f.Org == "" && f.Repo == ".*" && createrDomains == nil)
+	matchAll := (f.Org == "" && f.Repo == ".*" && creatorDomains == nil)
 
 	var repoRegex *regexp.Regexp
 	var err error
@@ -405,7 +405,7 @@ func filterRepos(repos []*share.CLUSImage, f *share.CLUSRegistryFilter, createrD
 			name = r.Repo
 
 			// if no organization provide, compare the whole repository
-			if f.Org != "" || createrDomains != nil {
+			if f.Org != "" || creatorDomains != nil {
 				if i := strings.Index(r.Repo, "/"); i > 0 {
 					org = r.Repo[:i]
 					name = r.Repo[i+1:]
@@ -415,10 +415,10 @@ func filterRepos(repos []*share.CLUSImage, f *share.CLUSRegistryFilter, createrD
 			if f.Org != "" && f.Org != org {
 				continue
 			}
-			// if creater domain is not empty (namespace user), the org must match one of the domains
-			if createrDomains != nil {
+			// if creator domain is not empty (namespace user), the org must match one of the domains
+			if creatorDomains != nil {
 				found := false
-				for _, cd := range createrDomains {
+				for _, cd := range creatorDomains {
 					if cd == org {
 						found = true
 						break

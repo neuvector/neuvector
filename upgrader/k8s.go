@@ -13,7 +13,7 @@ import (
 	"k8s.io/client-go/dynamic"
 )
 
-// Update kuberentes secret.
+// Update kubernetes secret.
 // This is a wrapper for dynamic client.
 func UpdateSecret(ctx context.Context, client dynamic.Interface, namespace string, secret *corev1.Secret) (*corev1.Secret, error) {
 	var err error
@@ -43,7 +43,7 @@ func UpdateSecret(ctx context.Context, client dynamic.Interface, namespace strin
 	return &ret, err
 }
 
-// Get kuberentes secret.
+// Get kubernetes secret.
 // This is a wrapper for dynamic client.
 func GetK8sSecret(ctx context.Context, client dynamic.Interface, namespace string, name string) (*corev1.Secret, error) {
 	item, err := client.Resource(

@@ -441,7 +441,7 @@ func getAssetvulSchema(uniqueAssetId bool) []string {
 }
 
 func formatSessionTempTableName(queryID string) (string, error) {
-	if err := vaildateQueryID(queryID); err != nil {
+	if err := validateQueryID(queryID); err != nil {
 		return "", err
 	}
 	b := sha512.Sum512([]byte(queryID))

@@ -564,7 +564,7 @@ func systemConfigUpdate(nType cluster.ClusterNotifyType, key string, value []byt
 			}
 		}
 		//if global network policy mode enabled/disabled or mode changes
-		//shedule policy calculation
+		//schedule policy calculation
 		if cfg.NetServiceStatus != systemConfigCache.NetServiceStatus {
 			scheduleIPPolicyCalculation(true)
 			scheduleDlpRuleCalculation(true)
@@ -680,17 +680,17 @@ func systemConfigUpdate(nType cluster.ClusterNotifyType, key string, value []byt
 		log.WithError(err).Warn("failed to update proxy info")
 	}
 
-	webhookCachTemp := make(map[string]*webhookCache, 0)
+	webhookCacheTemp := make(map[string]*webhookCache, 0)
 	for _, h := range systemConfigCache.Webhooks {
 		if h.Enable {
-			webhookCachTemp[h.Name] = &webhookCache{
+			webhookCacheTemp[h.Name] = &webhookCache{
 				c:        common.NewWebHook(h.Url, h.Type, h.Username, h.Password),
 				url:      h.Url,
 				useProxy: h.UseProxy,
 			}
 		}
 	}
-	webhookCacheMap = webhookCachTemp
+	webhookCacheMap = webhookCacheTemp
 
 	syslogMutexLock()
 	defer syslogMutexUnlock()

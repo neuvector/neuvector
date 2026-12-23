@@ -142,7 +142,7 @@ func MatchProfileProcess(entry *share.CLUSProcessProfileEntry, proc *share.CLUSP
 			return strings.HasPrefix(dir, path)
 		} else if len(entry.ProbeCmds) > 0 { // probe shell commands
 			return bin == entry.Path
-		} else { // on a spefific file
+		} else { // on a specific file
 			return proc.Path == entry.Path
 		}
 	} else { // recursive directory ( *, /bin/*, and /usr/*/nginx)

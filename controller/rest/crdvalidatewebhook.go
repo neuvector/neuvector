@@ -672,7 +672,7 @@ func (whsvr *WebhookServer) crdserve(w http.ResponseWriter, r *http.Request) {
 	// verify the content type is accurate
 	contentType := r.Header.Get("Content-Type")
 	if contentType != "application/json" {
-		log.WithFields(log.Fields{"contentType": contentType}).Error("unexpectd header")
+		log.WithFields(log.Fields{"contentType": contentType}).Error("unexpected header")
 		http.Error(w, "invalid Content-Type, expect `application/json`", http.StatusUnsupportedMediaType)
 		return
 	}

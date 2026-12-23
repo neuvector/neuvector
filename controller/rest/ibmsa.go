@@ -33,7 +33,7 @@ import (
 
 type ibmsaToken struct {
 	AccessToken  string `json:"access_token"`
-	RefreshToekn string `json:"refrsh_token"`
+	RefreshToken string `json:"refrsh_token"`
 	TokenType    string `json:"token_type"`
 	ExpiresIn    int    `json:"expires_in"`
 	Expiration   int64  `json:"expiration"`
@@ -565,7 +565,7 @@ func handlerPostIBMSAEpSetup(w http.ResponseWriter, r *http.Request, ps httprout
 				cconf.IBMSAConfigNV.EpConnectedAt = time.Now().UTC()
 			} else {
 				url := fmt.Sprintf("%s/%s/providers/security-advisor/occurrences", cconf.IBMSAConfig.FindingsURL, cconf.IBMSAConfig.AccountID)
-				if err := ibmsaCreateOccurence(url, body, &cconf.IBMSAConfig); err == nil {
+				if err := ibmsaCreateOccurrence(url, body, &cconf.IBMSAConfig); err == nil {
 					cconf.IBMSAOnboardData = share.CLUSIBMSAOnboardData{
 						NoteName:   testData.NoteName,
 						ID:         testData.ID,
@@ -672,7 +672,7 @@ func ibmsaGetToken(cfg *share.CLUSIBMSAConfig) (string, error) {
 	return token.AccessToken, nil
 }
 
-func ibmsaCreateOccurence(url string, value []byte, cfg *share.CLUSIBMSAConfig) error {
+func ibmsaCreateOccurrence(url string, value []byte, cfg *share.CLUSIBMSAConfig) error {
 	token, err := ibmsaGetToken(cfg)
 	if err != nil {
 		return err
@@ -702,7 +702,7 @@ func ibmsaCreateOccurence(url string, value []byte, cfg *share.CLUSIBMSAConfig) 
 
 	resp, err := ibmsaHttpClient.Do(req)
 	if err != nil {
-		log.WithFields(log.Fields{"url": url, "error": err}).Error("Failed to create occurence")
+		log.WithFields(log.Fields{"url": url, "error": err}).Error("Failed to create occurrence")
 		return err
 	}
 
@@ -715,8 +715,8 @@ func ibmsaCreateOccurence(url string, value []byte, cfg *share.CLUSIBMSAConfig) 
 	}
 
 	if resp.StatusCode != http.StatusOK {
-		log.WithFields(log.Fields{"url": url, "status": resp.StatusCode}).Error("Failed to create occurence")
-		return errors.New("Failed to create occurence")
+		log.WithFields(log.Fields{"url": url, "status": resp.StatusCode}).Error("Failed to create occurrence")
+		return errors.New("Failed to create occurrence")
 	} /* else {
 		var occur ibmsaOccurrences
 		if err := unmarshalResp(resp, body, &occur); err != nil {
@@ -792,7 +792,7 @@ func ibmsaPostThreatFinding(f *api.IBMSAFinding) error {
 		return err
 	}
 	url := fmt.Sprintf("%s/%s/providers/%s/occurrences", ibmsaCfg.FindingsURL, ibmsaCfg.AccountID, ibmsaCfg.ProviderID)
-	return ibmsaCreateOccurence(url, value, &ibmsaCfg)
+	return ibmsaCreateOccurrence(url, value, &ibmsaCfg)
 }
 
 func ibmsaGetNvNote(accessToken, noteID string, cfg *share.CLUSIBMSAConfig) error {
@@ -894,7 +894,7 @@ Loop:
 		select {
 		case f := <-ibmsaChan:
 			if f.Protocol == 253 || f.Protocol == 254 {
-				f.ProtoName = "Experimentatal and testing"
+				f.ProtoName = "Experimental and testing"
 			} else if f.Protocol >= 144 && f.Protocol <= 252 {
 				f.ProtoName = "Unassigned"
 			} else if f.ProtoName != "N/A" {
@@ -1002,7 +1002,7 @@ func handlerTestIBMIAM(w http.ResponseWriter, r *http.Request, ps httprouter.Par
 
 	token := ibmsaToken{
 		AccessToken:  "1234567",
-		RefreshToekn: "abcde",
+		RefreshToken: "abcde",
 		TokenType:    "test",
 		ExpiresIn:    300,
 		Expiration:   time.Now().Unix() + 300,

@@ -56,7 +56,7 @@ func (t *task) Expire() {
 	}
 
 	if ok {
-		// accumlated amount
+		// accumulated amount
 		t.runs++
 		// log.WithFields(log.Fields{"group": t.id, "runs": t.runs}).Debug("ATMO:")
 	} else {

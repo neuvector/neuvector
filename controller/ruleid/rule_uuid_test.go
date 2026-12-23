@@ -205,7 +205,7 @@ func TestDeleteProcGroup(t *testing.T) {
 	pworker.handleProcessProfile(pp, false, accAdmin)
 
 	// normal operation: wait for a calculation cycle (10 sec)
-	// pworker.DeleteProcesProfile(pp)
+	// pworker.DeleteProcessProfile(pp)
 	// time.Sleep(time.Second * 15)
 
 	// a shortcut: avoid timer

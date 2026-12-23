@@ -376,8 +376,8 @@ func validateLearnGroupConfig(rg *api.RESTGroupConfig) (int, string) {
 
 	/*
 		// a DNS-1123 label must consist of lower case alphanumeric characters or '-', and must start and end with an alphanumeric character
-		// So Learned Group from k8s controlled serive have  3 part sepearted by .  1. nv  2. service name 3. domain
-		// Learned Group from standalone container have 2 part, sepearated by 1. nv 2. image name (image name my have path like  rancher/cen-os, normalization will happen for name)
+		// So Learned Group from k8s controlled service have  3 part separated by .  1. nv  2. service name 3. domain
+		// Learned Group from standalone container have 2 part, separated by 1. nv 2. image name (image name my have path like  rancher/cen-os, normalization will happen for name)
 		tokens := strings.Split(rg.Name, ".")
 		switch len(tokens) {
 		case 2:
@@ -1306,7 +1306,7 @@ func setServicePolicyModeAll(policy_mode, profile_mode string, acc *access.Acces
 	return nil
 }
 
-func setServiceProcessBaslineAll(option string, acc *access.AccessControl) error {
+func setServiceProcessBaselineAll(option string, acc *access.AccessControl) error {
 	log.WithFields(log.Fields{"option": option}).Debug()
 
 	lock, err := clusHelper.AcquireLock(share.CLUSLockPolicyKey, clusterLockWait)

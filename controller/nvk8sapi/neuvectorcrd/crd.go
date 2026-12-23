@@ -24,7 +24,7 @@ import (
 	"github.com/neuvector/neuvector/share/utils"
 )
 
-type nvCrdSchmaBuilder struct {
+type nvCrdSchemaBuilder struct {
 	schemaTypeArray   string
 	schemaTypeBoolean string
 	schemaTypeInteger string
@@ -33,7 +33,7 @@ type nvCrdSchmaBuilder struct {
 	enumMap           map[string][]byte // all constant allowed by schema
 }
 
-func (b *nvCrdSchmaBuilder) Init() {
+func (b *nvCrdSchemaBuilder) Init() {
 	b.schemaTypeArray = "array"
 	b.schemaTypeBoolean = "boolean"
 	b.schemaTypeInteger = "integer"
@@ -64,7 +64,7 @@ func (b *nvCrdSchmaBuilder) Init() {
 	}
 }
 
-func (b *nvCrdSchmaBuilder) buildNvSeurityCrdAppV1B1Schema() apiextv1b1.JSONSchemaProps {
+func (b *nvCrdSchemaBuilder) buildNvSecurityCrdAppV1B1Schema() apiextv1b1.JSONSchemaProps {
 	schema := apiextv1b1.JSONSchemaProps{
 		Type: b.schemaTypeArray,
 		Items: &apiextv1b1.JSONSchemaPropsOrArray{
@@ -77,7 +77,7 @@ func (b *nvCrdSchmaBuilder) buildNvSeurityCrdAppV1B1Schema() apiextv1b1.JSONSche
 	return schema
 }
 
-func (b *nvCrdSchmaBuilder) buildNvSeurityCrdAppV1Schema() apiextv1.JSONSchemaProps {
+func (b *nvCrdSchemaBuilder) buildNvSecurityCrdAppV1Schema() apiextv1.JSONSchemaProps {
 	schema := apiextv1.JSONSchemaProps{
 		Type: b.schemaTypeArray,
 		Items: &apiextv1.JSONSchemaPropsOrArray{
@@ -90,7 +90,7 @@ func (b *nvCrdSchmaBuilder) buildNvSeurityCrdAppV1Schema() apiextv1.JSONSchemaPr
 	return schema
 }
 
-func (b *nvCrdSchmaBuilder) buildNvSeurityCrdSelectorV1Schema(owner string) apiextv1.JSONSchemaProps {
+func (b *nvCrdSchemaBuilder) buildNvSecurityCrdSelectorV1Schema(owner string) apiextv1.JSONSchemaProps {
 	schema := apiextv1.JSONSchemaProps{
 		Type:     b.schemaTypeObject,
 		Required: []string{"name"},
@@ -146,7 +146,7 @@ func (b *nvCrdSchmaBuilder) buildNvSeurityCrdSelectorV1Schema(owner string) apie
 	return schema
 }
 
-func (b *nvCrdSchmaBuilder) buildNvSeurityCrdSelectorV1B1Schema(owner string) apiextv1b1.JSONSchemaProps {
+func (b *nvCrdSchemaBuilder) buildNvSecurityCrdSelectorV1B1Schema(owner string) apiextv1b1.JSONSchemaProps {
 	schema := apiextv1b1.JSONSchemaProps{
 		Type:     b.schemaTypeObject,
 		Required: []string{"name"},
@@ -202,7 +202,7 @@ func (b *nvCrdSchmaBuilder) buildNvSeurityCrdSelectorV1B1Schema(owner string) ap
 	return schema
 }
 
-func (b *nvCrdSchmaBuilder) buildNvSeurityCrdPolicyV1Schema(owner string) apiextv1.JSONSchemaProps {
+func (b *nvCrdSchemaBuilder) buildNvSecurityCrdPolicyV1Schema(owner string) apiextv1.JSONSchemaProps {
 	schema := apiextv1.JSONSchemaProps{
 		Type: b.schemaTypeArray,
 		Items: &apiextv1.JSONSchemaPropsOrArray{
@@ -226,8 +226,8 @@ func (b *nvCrdSchmaBuilder) buildNvSeurityCrdPolicyV1Schema(owner string) apiext
 					"name": {
 						Type: b.schemaTypeString,
 					},
-					"selector":     b.buildNvSeurityCrdSelectorV1Schema(owner),
-					"applications": b.buildNvSeurityCrdAppV1Schema(),
+					"selector":     b.buildNvSecurityCrdSelectorV1Schema(owner),
+					"applications": b.buildNvSecurityCrdAppV1Schema(),
 				},
 			},
 		},
@@ -236,7 +236,7 @@ func (b *nvCrdSchmaBuilder) buildNvSeurityCrdPolicyV1Schema(owner string) apiext
 	return schema
 }
 
-func (b *nvCrdSchmaBuilder) buildNvSeurityCrdPolicyV1B1Schema(owner string) apiextv1b1.JSONSchemaProps {
+func (b *nvCrdSchemaBuilder) buildNvSecurityCrdPolicyV1B1Schema(owner string) apiextv1b1.JSONSchemaProps {
 	schema := apiextv1b1.JSONSchemaProps{
 		Type: b.schemaTypeArray,
 		Items: &apiextv1b1.JSONSchemaPropsOrArray{
@@ -260,8 +260,8 @@ func (b *nvCrdSchmaBuilder) buildNvSeurityCrdPolicyV1B1Schema(owner string) apie
 					"name": {
 						Type: b.schemaTypeString,
 					},
-					"selector":     b.buildNvSeurityCrdSelectorV1B1Schema(owner),
-					"applications": b.buildNvSeurityCrdAppV1B1Schema(),
+					"selector":     b.buildNvSecurityCrdSelectorV1B1Schema(owner),
+					"applications": b.buildNvSecurityCrdAppV1B1Schema(),
 				},
 			},
 		},
@@ -270,7 +270,7 @@ func (b *nvCrdSchmaBuilder) buildNvSeurityCrdPolicyV1B1Schema(owner string) apie
 	return schema
 }
 
-func (b *nvCrdSchmaBuilder) buildNvSeurityCrdResponseRuleV1Schema(owner string) *apiextv1.JSONSchemaProps {
+func (b *nvCrdSchemaBuilder) buildNvSecurityCrdResponseRuleV1Schema(owner string) *apiextv1.JSONSchemaProps {
 	events := []apiextv1.JSON{
 		{Raw: b.enumMap[share.EventEvent]},
 		{Raw: b.enumMap[share.EventRuntime]},
@@ -344,18 +344,18 @@ func (b *nvCrdSchmaBuilder) buildNvSeurityCrdResponseRuleV1Schema(owner string) 
 	return schema
 }
 
-func (b *nvCrdSchmaBuilder) buildNvSeurityCrdResponseV1Schema(owner string) apiextv1.JSONSchemaProps {
+func (b *nvCrdSchemaBuilder) buildNvSecurityRuleResponseV1Schema(owner string) apiextv1.JSONSchemaProps {
 	schema := apiextv1.JSONSchemaProps{
 		Type: b.schemaTypeArray,
 		Items: &apiextv1.JSONSchemaPropsOrArray{
-			Schema: b.buildNvSeurityCrdResponseRuleV1Schema(owner),
+			Schema: b.buildNvSecurityCrdResponseRuleV1Schema(owner),
 		},
 	}
 
 	return schema
 }
 
-func (b *nvCrdSchmaBuilder) buildNvSeurityCrdResponseRuleV1B1Schema(owner string) *apiextv1b1.JSONSchemaProps {
+func (b *nvCrdSchemaBuilder) buildNvSecurityCrdResponseRuleV1B1Schema(owner string) *apiextv1b1.JSONSchemaProps {
 	events := []apiextv1b1.JSON{
 		{Raw: b.enumMap[share.EventEvent]},
 		{Raw: b.enumMap[share.EventRuntime]},
@@ -429,18 +429,18 @@ func (b *nvCrdSchmaBuilder) buildNvSeurityCrdResponseRuleV1B1Schema(owner string
 	return schema
 }
 
-func (b *nvCrdSchmaBuilder) buildNvSeurityCrdResponseV1B1Schema(owner string) apiextv1b1.JSONSchemaProps {
+func (b *nvCrdSchemaBuilder) buildNvSecurityRuleResponseV1B1Schema(owner string) apiextv1b1.JSONSchemaProps {
 	schema := apiextv1b1.JSONSchemaProps{
 		Type: b.schemaTypeArray,
 		Items: &apiextv1b1.JSONSchemaPropsOrArray{
-			Schema: b.buildNvSeurityCrdResponseRuleV1B1Schema(owner),
+			Schema: b.buildNvSecurityCrdResponseRuleV1B1Schema(owner),
 		},
 	}
 
 	return schema
 }
 
-func (b *nvCrdSchmaBuilder) buildNvSeurityCrdDlpWafV1B1Schema() apiextv1b1.JSONSchemaProps {
+func (b *nvCrdSchemaBuilder) buildNvSecurityRuleDlpWafV1B1Schema() apiextv1b1.JSONSchemaProps {
 	schema := apiextv1b1.JSONSchemaProps{
 		Type: b.schemaTypeObject,
 		Properties: map[string]apiextv1b1.JSONSchemaProps{
@@ -474,7 +474,7 @@ func (b *nvCrdSchmaBuilder) buildNvSeurityCrdDlpWafV1B1Schema() apiextv1b1.JSONS
 	return schema
 }
 
-func (b *nvCrdSchmaBuilder) buildNvSeurityCrdDlpWafV1Schema() apiextv1.JSONSchemaProps {
+func (b *nvCrdSchemaBuilder) buildNvSecurityRuleDlpWafV1Schema() apiextv1.JSONSchemaProps {
 	schema := apiextv1.JSONSchemaProps{
 		Type: b.schemaTypeObject,
 		Properties: map[string]apiextv1.JSONSchemaProps{
@@ -508,7 +508,7 @@ func (b *nvCrdSchmaBuilder) buildNvSeurityCrdDlpWafV1Schema() apiextv1.JSONSchem
 	return schema
 }
 
-func (b *nvCrdSchmaBuilder) buildNvSeurityCrdNwPolicyV1Schema() *apiextv1.JSONSchemaProps {
+func (b *nvCrdSchemaBuilder) buildNvSecurityCrdNwPolicyV1Schema() *apiextv1.JSONSchemaProps {
 	schema := apiextv1.JSONSchemaProps{
 		Type: b.schemaTypeObject,
 		Properties: map[string]apiextv1.JSONSchemaProps{
@@ -529,12 +529,12 @@ func (b *nvCrdSchmaBuilder) buildNvSeurityCrdNwPolicyV1Schema() *apiextv1.JSONSc
 									{Raw: b.enumMap[share.PolicyModeUnavailable]},
 								},
 							},
-							"selector": b.buildNvSeurityCrdSelectorV1Schema("target"),
+							"selector": b.buildNvSecurityCrdSelectorV1Schema("target"),
 						},
 					},
-					"ingress":  b.buildNvSeurityCrdPolicyV1Schema("ingress"),
-					"egress":   b.buildNvSeurityCrdPolicyV1Schema("egress"),
-					"response": b.buildNvSeurityCrdResponseV1Schema("response"),
+					"ingress":  b.buildNvSecurityCrdPolicyV1Schema("ingress"),
+					"egress":   b.buildNvSecurityCrdPolicyV1Schema("egress"),
+					"response": b.buildNvSecurityRuleResponseV1Schema("response"),
 					"process": {
 						Type: b.schemaTypeArray,
 						Items: &apiextv1.JSONSchemaPropsOrArray{
@@ -604,13 +604,13 @@ func (b *nvCrdSchmaBuilder) buildNvSeurityCrdNwPolicyV1Schema() *apiextv1.JSONSc
 									"recursive": {
 										Type: b.schemaTypeBoolean,
 									},
-									"app": b.buildNvSeurityCrdAppV1Schema(),
+									"app": b.buildNvSecurityCrdAppV1Schema(),
 								},
 							},
 						},
 					},
-					"dlp": b.buildNvSeurityCrdDlpWafV1Schema(),
-					"waf": b.buildNvSeurityCrdDlpWafV1Schema(),
+					"dlp": b.buildNvSecurityRuleDlpWafV1Schema(),
+					"waf": b.buildNvSecurityRuleDlpWafV1Schema(),
 				},
 			},
 		},
@@ -619,7 +619,7 @@ func (b *nvCrdSchmaBuilder) buildNvSeurityCrdNwPolicyV1Schema() *apiextv1.JSONSc
 	return &schema
 }
 
-func (b *nvCrdSchmaBuilder) buildNvCrdGroupDefinitionV1Schema() *apiextv1.JSONSchemaProps {
+func (b *nvCrdSchemaBuilder) buildNvCrdGroupDefinitionV1Schema() *apiextv1.JSONSchemaProps {
 	schema := apiextv1.JSONSchemaProps{
 		Type: b.schemaTypeObject,
 		Properties: map[string]apiextv1.JSONSchemaProps{
@@ -627,7 +627,7 @@ func (b *nvCrdSchmaBuilder) buildNvCrdGroupDefinitionV1Schema() *apiextv1.JSONSc
 				Type:     b.schemaTypeObject,
 				Required: []string{"selector"},
 				Properties: map[string]apiextv1.JSONSchemaProps{
-					"selector": b.buildNvSeurityCrdSelectorV1Schema("groupdef"),
+					"selector": b.buildNvSecurityCrdSelectorV1Schema("groupdef"),
 				},
 			},
 		},
@@ -636,7 +636,7 @@ func (b *nvCrdSchmaBuilder) buildNvCrdGroupDefinitionV1Schema() *apiextv1.JSONSc
 	return &schema
 }
 
-func (b *nvCrdSchmaBuilder) buildNvSeurityCrdNwPolicyV1B1Schema() *apiextv1b1.JSONSchemaProps {
+func (b *nvCrdSchemaBuilder) buildNvSecurityCrdNwPolicyV1B1Schema() *apiextv1b1.JSONSchemaProps {
 	schema := apiextv1b1.JSONSchemaProps{
 		Type: b.schemaTypeObject,
 		Properties: map[string]apiextv1b1.JSONSchemaProps{
@@ -657,12 +657,12 @@ func (b *nvCrdSchmaBuilder) buildNvSeurityCrdNwPolicyV1B1Schema() *apiextv1b1.JS
 									{Raw: b.enumMap[share.PolicyModeUnavailable]},
 								},
 							},
-							"selector": b.buildNvSeurityCrdSelectorV1B1Schema("target"),
+							"selector": b.buildNvSecurityCrdSelectorV1B1Schema("target"),
 						},
 					},
-					"ingress":  b.buildNvSeurityCrdPolicyV1B1Schema("ingress"),
-					"egress":   b.buildNvSeurityCrdPolicyV1B1Schema("egress"),
-					"response": b.buildNvSeurityCrdResponseV1B1Schema("response"),
+					"ingress":  b.buildNvSecurityCrdPolicyV1B1Schema("ingress"),
+					"egress":   b.buildNvSecurityCrdPolicyV1B1Schema("egress"),
+					"response": b.buildNvSecurityRuleResponseV1B1Schema("response"),
 					"process": {
 						Type: b.schemaTypeArray,
 						Items: &apiextv1b1.JSONSchemaPropsOrArray{
@@ -732,13 +732,13 @@ func (b *nvCrdSchmaBuilder) buildNvSeurityCrdNwPolicyV1B1Schema() *apiextv1b1.JS
 									"recursive": {
 										Type: b.schemaTypeBoolean,
 									},
-									"app": b.buildNvSeurityCrdAppV1B1Schema(),
+									"app": b.buildNvSecurityCrdAppV1B1Schema(),
 								},
 							},
 						},
 					},
-					"dlp": b.buildNvSeurityCrdDlpWafV1B1Schema(),
-					"waf": b.buildNvSeurityCrdDlpWafV1B1Schema(),
+					"dlp": b.buildNvSecurityRuleDlpWafV1B1Schema(),
+					"waf": b.buildNvSecurityRuleDlpWafV1B1Schema(),
 				},
 			},
 		},
@@ -747,7 +747,7 @@ func (b *nvCrdSchmaBuilder) buildNvSeurityCrdNwPolicyV1B1Schema() *apiextv1b1.JS
 	return &schema
 }
 
-func (b *nvCrdSchmaBuilder) buildNvCrdGroupDefinitionV1B1Schema() *apiextv1b1.JSONSchemaProps {
+func (b *nvCrdSchemaBuilder) buildNvCrdGroupDefinitionV1B1Schema() *apiextv1b1.JSONSchemaProps {
 	schema := apiextv1b1.JSONSchemaProps{
 		Type: b.schemaTypeObject,
 		Properties: map[string]apiextv1b1.JSONSchemaProps{
@@ -755,7 +755,7 @@ func (b *nvCrdSchmaBuilder) buildNvCrdGroupDefinitionV1B1Schema() *apiextv1b1.JS
 				Type:     b.schemaTypeObject,
 				Required: []string{"selector"},
 				Properties: map[string]apiextv1b1.JSONSchemaProps{
-					"selector": b.buildNvSeurityCrdSelectorV1B1Schema("groupdef"),
+					"selector": b.buildNvSecurityCrdSelectorV1B1Schema("groupdef"),
 				},
 			},
 		},
@@ -765,7 +765,7 @@ func (b *nvCrdSchmaBuilder) buildNvCrdGroupDefinitionV1B1Schema() *apiextv1b1.JS
 }
 
 // for k8a 1.19(+)
-func (b *nvCrdSchmaBuilder) buildNvSecurityCrdAdmCtrlV1Schema() *apiextv1.JSONSchemaProps {
+func (b *nvCrdSchemaBuilder) buildNvSecurityCrdAdmCtrlV1Schema() *apiextv1.JSONSchemaProps {
 	schema := apiextv1.JSONSchemaProps{
 		Type: b.schemaTypeObject,
 		Properties: map[string]apiextv1.JSONSchemaProps{
@@ -907,7 +907,7 @@ func (b *nvCrdSchmaBuilder) buildNvSecurityCrdAdmCtrlV1Schema() *apiextv1.JSONSc
 }
 
 // for k8a 1.18(-)
-func (b *nvCrdSchmaBuilder) buildNvSecurityCrdAdmCtrlV1B1Schema() *apiextv1b1.JSONSchemaProps {
+func (b *nvCrdSchemaBuilder) buildNvSecurityCrdAdmCtrlV1B1Schema() *apiextv1b1.JSONSchemaProps {
 	schema := apiextv1b1.JSONSchemaProps{
 		Type: b.schemaTypeObject,
 		Properties: map[string]apiextv1b1.JSONSchemaProps{
@@ -1048,7 +1048,7 @@ func (b *nvCrdSchmaBuilder) buildNvSecurityCrdAdmCtrlV1B1Schema() *apiextv1b1.JS
 	return &schema
 }
 
-func (b *nvCrdSchmaBuilder) buildNvSecurityCrdResponseV1Schema() *apiextv1.JSONSchemaProps {
+func (b *nvCrdSchemaBuilder) buildNvSecurityCrdResponseV1Schema() *apiextv1.JSONSchemaProps {
 	schema := apiextv1.JSONSchemaProps{
 		Type: b.schemaTypeObject,
 		Properties: map[string]apiextv1.JSONSchemaProps{
@@ -1056,7 +1056,7 @@ func (b *nvCrdSchmaBuilder) buildNvSecurityCrdResponseV1Schema() *apiextv1.JSONS
 				Type:     b.schemaTypeObject,
 				Required: []string{"rule"},
 				Properties: map[string]apiextv1.JSONSchemaProps{
-					"rule": *b.buildNvSeurityCrdResponseRuleV1Schema(""),
+					"rule": *b.buildNvSecurityCrdResponseRuleV1Schema(""),
 				},
 			},
 		},
@@ -1064,7 +1064,7 @@ func (b *nvCrdSchmaBuilder) buildNvSecurityCrdResponseV1Schema() *apiextv1.JSONS
 	return &schema
 }
 
-func (b *nvCrdSchmaBuilder) buildNvSecurityCrdResponseV1B1Schema() *apiextv1b1.JSONSchemaProps {
+func (b *nvCrdSchemaBuilder) buildNvSecurityCrdResponseV1B1Schema() *apiextv1b1.JSONSchemaProps {
 	schema := apiextv1b1.JSONSchemaProps{
 		Type: b.schemaTypeObject,
 		Properties: map[string]apiextv1b1.JSONSchemaProps{
@@ -1072,7 +1072,7 @@ func (b *nvCrdSchmaBuilder) buildNvSecurityCrdResponseV1B1Schema() *apiextv1b1.J
 				Type:     b.schemaTypeObject,
 				Required: []string{"rule"},
 				Properties: map[string]apiextv1b1.JSONSchemaProps{
-					"rule": *b.buildNvSeurityCrdResponseRuleV1B1Schema(""),
+					"rule": *b.buildNvSecurityCrdResponseRuleV1B1Schema(""),
 				},
 			},
 		},
@@ -1080,7 +1080,7 @@ func (b *nvCrdSchmaBuilder) buildNvSecurityCrdResponseV1B1Schema() *apiextv1b1.J
 	return &schema
 }
 
-func (b *nvCrdSchmaBuilder) buildNvSecurityCrdDlpWafV1Schema() *apiextv1.JSONSchemaProps {
+func (b *nvCrdSchemaBuilder) buildNvSecurityCrdDlpWafV1Schema() *apiextv1.JSONSchemaProps {
 	schema := apiextv1.JSONSchemaProps{
 		Type: b.schemaTypeObject,
 		Properties: map[string]apiextv1.JSONSchemaProps{
@@ -1157,7 +1157,7 @@ func (b *nvCrdSchmaBuilder) buildNvSecurityCrdDlpWafV1Schema() *apiextv1.JSONSch
 	return &schema
 }
 
-func (b *nvCrdSchmaBuilder) buildNvSecurityCrdVulnProfileV1Schema() *apiextv1.JSONSchemaProps {
+func (b *nvCrdSchemaBuilder) buildNvSecurityCrdVulnProfileV1Schema() *apiextv1.JSONSchemaProps {
 	schema := apiextv1.JSONSchemaProps{
 		Type: b.schemaTypeObject,
 		Properties: map[string]apiextv1.JSONSchemaProps{
@@ -1215,7 +1215,7 @@ func (b *nvCrdSchmaBuilder) buildNvSecurityCrdVulnProfileV1Schema() *apiextv1.JS
 }
 
 /*
-	func (b *nvCrdSchmaBuilder) buildNvSeurityCrdCompAssetV1Schema() *apiextv1.JSONSchemaProps {
+	func (b *nvCrdSchemaBuilder) buildNvSecurityCrdCompAssetV1Schema() *apiextv1.JSONSchemaProps {
 		schema := apiextv1.JSONSchemaProps{
 			Type:     b.schemaTypeObject,
 			Required: []string{"name"},
@@ -1251,7 +1251,7 @@ func (b *nvCrdSchmaBuilder) buildNvSecurityCrdVulnProfileV1Schema() *apiextv1.JS
 		return &schema
 	}
 */
-func (b *nvCrdSchmaBuilder) buildNvSecurityCrdCompProfileV1Schema() *apiextv1.JSONSchemaProps {
+func (b *nvCrdSchemaBuilder) buildNvSecurityCrdCompProfileV1Schema() *apiextv1.JSONSchemaProps {
 	schema := apiextv1.JSONSchemaProps{
 		Type: b.schemaTypeObject,
 		Properties: map[string]apiextv1.JSONSchemaProps{
@@ -1293,8 +1293,8 @@ func (b *nvCrdSchmaBuilder) buildNvSecurityCrdCompProfileV1Schema() *apiextv1.JS
 						"assets": apiextv1.JSONSchemaProps{
 							Type: b.schemaTypeObject,
 							Properties: map[string]apiextv1.JSONSchemaProps{
-								"built-in":   b.buildNvSeurityCrdCompAssetV1Schema(),
-								"namespaces": b.buildNvSeurityCrdCompAssetV1Schema(),
+								"built-in":   b.buildNvSecurityCrdCompAssetV1Schema(),
+								"namespaces": b.buildNvSecurityCrdCompAssetV1Schema(),
 							},
 						},
 					*/
@@ -1305,7 +1305,7 @@ func (b *nvCrdSchmaBuilder) buildNvSecurityCrdCompProfileV1Schema() *apiextv1.JS
 	return &schema
 }
 
-func (b *nvCrdSchmaBuilder) buildNvCspUsageV1Schema() *apiextv1.JSONSchemaProps {
+func (b *nvCrdSchemaBuilder) buildNvCspUsageV1Schema() *apiextv1.JSONSchemaProps {
 	schema := apiextv1.JSONSchemaProps{
 		Type:     b.schemaTypeObject,
 		Required: []string{"managed_node_count", "reporting_time", "base_product"},
@@ -1325,7 +1325,7 @@ func (b *nvCrdSchmaBuilder) buildNvCspUsageV1Schema() *apiextv1.JSONSchemaProps 
 }
 
 // for k8a 1.18(-)
-func (b *nvCrdSchmaBuilder) buildNvSecurityCrdDlpWafV1B1Schema() *apiextv1b1.JSONSchemaProps {
+func (b *nvCrdSchemaBuilder) buildNvSecurityCrdDlpWafV1B1Schema() *apiextv1b1.JSONSchemaProps {
 	schema := apiextv1b1.JSONSchemaProps{
 		Type: b.schemaTypeObject,
 		Properties: map[string]apiextv1b1.JSONSchemaProps{
@@ -1402,7 +1402,7 @@ func (b *nvCrdSchmaBuilder) buildNvSecurityCrdDlpWafV1B1Schema() *apiextv1b1.JSO
 	return &schema
 }
 
-func (b *nvCrdSchmaBuilder) buildNvSecurityCrdVulnProfileV1B1Schema() *apiextv1b1.JSONSchemaProps {
+func (b *nvCrdSchemaBuilder) buildNvSecurityCrdVulnProfileV1B1Schema() *apiextv1b1.JSONSchemaProps {
 	schema := apiextv1b1.JSONSchemaProps{
 		Type: b.schemaTypeObject,
 		Properties: map[string]apiextv1b1.JSONSchemaProps{
@@ -1460,7 +1460,7 @@ func (b *nvCrdSchmaBuilder) buildNvSecurityCrdVulnProfileV1B1Schema() *apiextv1b
 }
 
 /*
-	func (b *nvCrdSchmaBuilder) buildNvSeurityCrdCompAssetV1B1Schema() apiextv1b1.JSONSchemaProps {
+	func (b *nvCrdSchemaBuilder) buildNvSecurityCrdCompAssetV1B1Schema() apiextv1b1.JSONSchemaProps {
 		schema := apiextv1b1.JSONSchemaProps{
 			Type:     b.schemaTypeObject,
 			Required: []string{"name"},
@@ -1496,7 +1496,7 @@ func (b *nvCrdSchmaBuilder) buildNvSecurityCrdVulnProfileV1B1Schema() *apiextv1b
 		return &schema
 	}
 */
-func (b *nvCrdSchmaBuilder) buildNvSecurityCrdCompProfileV1B1Schema() *apiextv1b1.JSONSchemaProps {
+func (b *nvCrdSchemaBuilder) buildNvSecurityCrdCompProfileV1B1Schema() *apiextv1b1.JSONSchemaProps {
 	schema := apiextv1b1.JSONSchemaProps{
 		Type: b.schemaTypeObject,
 		Properties: map[string]apiextv1b1.JSONSchemaProps{
@@ -1538,8 +1538,8 @@ func (b *nvCrdSchmaBuilder) buildNvSecurityCrdCompProfileV1B1Schema() *apiextv1b
 						"assets": apiextv1b1.JSONSchemaProps{
 							Type: b.schemaTypeObject,
 							Properties: map[string]*apiextv1b1.JSONSchemaProps{
-								"built-in":   b.buildNvSeurityCrdCompAssetV1B1Schema(),
-								"namespaces": b.buildNvSeurityCrdCompAssetV1B1Schema(),
+								"built-in":   b.buildNvSecurityCrdCompAssetV1B1Schema(),
+								"namespaces": b.buildNvSecurityCrdCompAssetV1B1Schema(),
 							},
 						},
 					*/
@@ -1550,7 +1550,7 @@ func (b *nvCrdSchmaBuilder) buildNvSecurityCrdCompProfileV1B1Schema() *apiextv1b
 	return &schema
 }
 
-func (b *nvCrdSchmaBuilder) buildNvCspUsageV1B1Schema() *apiextv1b1.JSONSchemaProps {
+func (b *nvCrdSchemaBuilder) buildNvCspUsageV1B1Schema() *apiextv1b1.JSONSchemaProps {
 	schema := apiextv1b1.JSONSchemaProps{
 		Type:     b.schemaTypeObject,
 		Required: []string{"managed_node_count", "reporting_time", "base_product"},
@@ -1569,7 +1569,7 @@ func (b *nvCrdSchmaBuilder) buildNvCspUsageV1B1Schema() *apiextv1b1.JSONSchemaPr
 	return &schema
 }
 
-func (b *nvCrdSchmaBuilder) buildNvSecurityCrdByApiExtV1(nvCrdMetaName string, version string) apiextv1.CustomResourceDefinitionVersion {
+func (b *nvCrdSchemaBuilder) buildNvSecurityCrdByApiExtV1(nvCrdMetaName string, version string) apiextv1.CustomResourceDefinitionVersion {
 
 	v1 := apiextv1.CustomResourceDefinitionVersion{
 		Name:    version,
@@ -1579,7 +1579,7 @@ func (b *nvCrdSchmaBuilder) buildNvSecurityCrdByApiExtV1(nvCrdMetaName string, v
 	}
 	switch nvCrdMetaName {
 	case resource.NvSecurityRuleName, resource.NvClusterSecurityRuleName:
-		v1.Schema.OpenAPIV3Schema = b.buildNvSeurityCrdNwPolicyV1Schema()
+		v1.Schema.OpenAPIV3Schema = b.buildNvSecurityCrdNwPolicyV1Schema()
 	case resource.NvGroupDefName:
 		v1.Schema.OpenAPIV3Schema = b.buildNvCrdGroupDefinitionV1Schema()
 	case resource.NvAdmCtrlSecurityRuleName:
@@ -1598,7 +1598,7 @@ func (b *nvCrdSchmaBuilder) buildNvSecurityCrdByApiExtV1(nvCrdMetaName string, v
 	return v1
 }
 
-func (b *nvCrdSchmaBuilder) buildNvSecurityCrdByApiExtV1B1(nvCrdMetaName string, version string) apiextv1b1.CustomResourceDefinitionVersion {
+func (b *nvCrdSchemaBuilder) buildNvSecurityCrdByApiExtV1B1(nvCrdMetaName string, version string) apiextv1b1.CustomResourceDefinitionVersion {
 
 	v1 := apiextv1b1.CustomResourceDefinitionVersion{
 		Name:    version,
@@ -1608,7 +1608,7 @@ func (b *nvCrdSchmaBuilder) buildNvSecurityCrdByApiExtV1B1(nvCrdMetaName string,
 	}
 	switch nvCrdMetaName {
 	case resource.NvSecurityRuleName, resource.NvClusterSecurityRuleName:
-		v1.Schema.OpenAPIV3Schema = b.buildNvSeurityCrdNwPolicyV1B1Schema()
+		v1.Schema.OpenAPIV3Schema = b.buildNvSecurityCrdNwPolicyV1B1Schema()
 	case resource.NvGroupDefName:
 		v1.Schema.OpenAPIV3Schema = b.buildNvCrdGroupDefinitionV1B1Schema()
 	case resource.NvAdmCtrlSecurityRuleName:
@@ -1631,7 +1631,7 @@ func (b *nvCrdSchmaBuilder) buildNvSecurityCrdByApiExtV1B1(nvCrdMetaName string,
 func createK8sCrdSchema(crdInfo *resource.NvCrdInfo) error {
 	var err error
 	var verRead string
-	var builder nvCrdSchmaBuilder
+	var builder nvCrdSchemaBuilder
 
 	k8sVersionMajor, k8sVersionMinor := resource.GetK8sVersion()
 	builder.Init()
@@ -1684,7 +1684,7 @@ func createK8sCrdSchema(crdInfo *resource.NvCrdInfo) error {
 	return err
 }
 
-func (b *nvCrdSchmaBuilder) compJSONSchemaV1(srcSchema, destSchema *apiextv1.JSONSchemaProps) bool {
+func (b *nvCrdSchemaBuilder) compJSONSchemaV1(srcSchema, destSchema *apiextv1.JSONSchemaProps) bool {
 	if srcSchema == nil && destSchema == nil {
 		return true
 	}
@@ -1755,7 +1755,7 @@ func (b *nvCrdSchmaBuilder) compJSONSchemaV1(srcSchema, destSchema *apiextv1.JSO
 	return true
 }
 
-func (b *nvCrdSchmaBuilder) compJSONSchemaV1B1(srcSchema, destSchema *apiextv1b1.JSONSchemaProps) bool {
+func (b *nvCrdSchemaBuilder) compJSONSchemaV1B1(srcSchema, destSchema *apiextv1b1.JSONSchemaProps) bool {
 	if srcSchema == nil && destSchema == nil {
 		return true
 	}
@@ -1847,7 +1847,7 @@ func isCrdUpToDate(leader bool, crdInfo *resource.NvCrdInfo) (bool, bool, error)
 						schema := v0.Schema
 						if schema != nil && schema.OpenAPIV3Schema != nil && schema.OpenAPIV3Schema.Properties != nil {
 							if _, ok := schema.OpenAPIV3Schema.Properties["spec"]; crdInfo.RscType == resource.RscTypeCrdNvCspUsage || ok {
-								var builder nvCrdSchmaBuilder
+								var builder nvCrdSchemaBuilder
 								builder.Init()
 								if expected := builder.buildNvSecurityCrdByApiExtV1(crdInfo.MetaName, crdInfo.SpecVersion); expected.Schema != nil {
 									if v0.Served == expected.Served && v0.Storage == expected.Storage && v0.Name == expected.Name {
@@ -1872,7 +1872,7 @@ func isCrdUpToDate(leader bool, crdInfo *resource.NvCrdInfo) (bool, bool, error)
 							schema := crdRes.Spec.Versions[0].Schema
 							if schema != nil && schema.OpenAPIV3Schema != nil && schema.OpenAPIV3Schema.Properties != nil {
 								if _, ok := schema.OpenAPIV3Schema.Properties["spec"]; crdInfo.RscType == resource.RscTypeCrdNvCspUsage || ok {
-									var builder nvCrdSchmaBuilder
+									var builder nvCrdSchemaBuilder
 									builder.Init()
 									if expected := builder.buildNvSecurityCrdByApiExtV1B1(crdInfo.MetaName, crdInfo.SpecVersion); expected.Schema != nil {
 										crdUpToDate = builder.compJSONSchemaV1B1(expected.Schema.OpenAPIV3Schema, schema.OpenAPIV3Schema)

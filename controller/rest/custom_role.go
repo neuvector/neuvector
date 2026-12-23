@@ -423,7 +423,7 @@ func handlerRoleDelete(w http.ResponseWriter, r *http.Request, ps httprouter.Par
 	}
 
 	var sb strings.Builder
-	if len(roleRefInfo) > 0 { // this role is referenced at leaset by one refByType
+	if len(roleRefInfo) > 0 { // this role is referenced at least by one refByType
 		firstRefByType := true
 		for refByType, refBy := range roleRefInfo {
 			if firstRefByType {

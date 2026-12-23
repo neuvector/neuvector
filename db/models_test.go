@@ -58,7 +58,7 @@ func TestAssetBasedFilterParsing(t *testing.T) {
 	}
 
 	// verify it can parse correctly
-	filters := queryFilter.GetAssestBasedFilters()
+	filters := queryFilter.GetAssetBasedFilters()
 	if filters[AssetRuleService] != 1 {
 		t.Error("Asset based filter doesn't contains service type")
 	}
@@ -87,12 +87,12 @@ func TestAssetBasedFilterParsingForImage(t *testing.T) {
 	}
 
 	// verify it can parse correctly
-	filters := queryFilter.GetAssestBasedFilters()
+	filters := queryFilter.GetAssetBasedFilters()
 	if filters[AssetRuleImage] != 1 {
 		t.Error("Asset based filter doesn't contains image type")
 	}
 	if (queryFilter.Filters.ImageNameMatchType != "contains" && queryFilter.Filters.ImageName != "iperf" ||
 		queryFilter.Filters.ImageBaseOSMatchType != "contains") && queryFilter.Filters.ImageBaseOS != "alpine" {
-		t.Errorf("Enexpected asset based filter result: %v", *queryFilter.Filters)
+		t.Errorf("Unexpected asset based filter result: %v", *queryFilter.Filters)
 	}
 }

@@ -464,7 +464,7 @@ func preProcessConnectPAI(conn *share.CLUSConnection) (*nodeAttr, *nodeAttr, *se
 						stip.wlPort = uint16(conn.ServerPort)
 
 						//(NVSHAS-4316) external ip can be temporarily identified as workload:ip,
-						//so when we connect to external, we check and remove tempory graph node
+						//so when we connect to external, we check and remove temporary graph node
 						tipStr := net.IP(conn.ServerIP).String()
 						tnode := specialEPName(api.LearnedWorkloadPrefix, tipStr)
 

@@ -23,7 +23,7 @@ extern dp_context_t *dp_inline_context();
 #define MAX_TSO_SIZE 65536
 static uint8_t g_tso_packet[MAX_TSO_SIZE];
 
-#define ERR_UNSUPPORT_v3 (-255)
+#define ERR_UNSUPPORTED_v3 (-255)
 
 #define FRAME_SIZE_V1 (1024 * 2)
 #define BLOCK_SIZE_V1 (FRAME_SIZE_V1 * 4)
@@ -364,7 +364,7 @@ static int dp_ring_v3(int fd, const char *iface, dp_ring_t *ring, bool tap, uint
     int val = TPACKET_V3;
     if (setsockopt(fd, SOL_PACKET, PACKET_VERSION, &val, sizeof(val))) {
         DEBUG_ERROR(DBG_CTRL, "fail to set TPACKET_V3.\n");
-        return ERR_UNSUPPORT_v3;
+        return ERR_UNSUPPORTED_v3;
     }
 
     int enable = 1;
@@ -431,7 +431,7 @@ int dp_open_socket(dp_context_t *ctx, const char *iface, bool tap, bool jumbofra
     //if (tap) {
     if (0) {
         err = dp_ring_v3(fd, iface, &ctx->ring, tap, blocks, batch);
-        if (err == ERR_UNSUPPORT_v3) {
+        if (err == ERR_UNSUPPORTED_v3) {
             err = dp_ring_v1(fd, iface, &ctx->ring, tap, jumboframe, blocks, batch);
         }
     } else {

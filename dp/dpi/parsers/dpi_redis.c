@@ -78,7 +78,7 @@ static int is_redis_client_hdr(uint8_t *ptr,uint32_t len)
     p+=2;
     l-=2;
 
-    //the following should be the charater number of the first string start with $
+    //the following should be the character number of the first string start with $
     if (*p != '$') {
         return -1;
     }

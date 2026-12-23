@@ -36,7 +36,7 @@ typedef struct rate_limiter_ {
     uint32_t cnt;
     uint32_t total_drop;
     uint32_t total_pass;
-} dp_rate_limter_t;
+} dp_rate_limiter_t;
 
 #define DP_RX_DONE 0
 #define DP_RX_MORE -1
@@ -119,7 +119,7 @@ typedef struct dp_thread_data_ {
     uint8_t log_ring[MAX_LOG_ENTRIES][LOG_ENTRY_SIZE];
     rcu_map_t conn4_map[2];
     uint32_t conn4_map_cnt[2];
-    dp_rate_limter_t conn4_rl;
+    dp_rate_limiter_t conn4_rl;
 #define CONNECT_RL_DUR  2
 #define CONNECT_RL_CNT  800
     uint32_t conn4_map_cur;

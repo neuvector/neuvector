@@ -78,7 +78,7 @@ func TestProcessProfileShow(t *testing.T) {
 
 	mc.groups["containers"] = &api.RESTGroup{
 		RESTGroupBrief: api.RESTGroupBrief{
-			Name: "contrainers",
+			Name: "containers",
 			Kind: share.GroupKindContainer,
 		},
 	}
@@ -179,7 +179,7 @@ func TestProcessProfileConfigAdd(t *testing.T) {
 
 	mc.groups["containers"] = &api.RESTGroup{
 		RESTGroupBrief: api.RESTGroupBrief{
-			Name: "contrainers",
+			Name: "containers",
 			Kind: share.GroupKindContainer,
 		},
 	}
@@ -270,7 +270,7 @@ func TestProcessProfileConfigDelete(t *testing.T) {
 
 	mc.groups["containers"] = &api.RESTGroup{
 		RESTGroupBrief: api.RESTGroupBrief{
-			Name: "contrainers",
+			Name: "containers",
 			Kind: share.GroupKindContainer,
 		},
 	}

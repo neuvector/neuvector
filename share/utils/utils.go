@@ -1100,7 +1100,7 @@ func GetFileContentType(buffer []byte) string {
 		return "unknown-type"
 	}
 
-	// Use the net/http package's handy DectectContentType function. Always returns a valid
+	// Use the net/http package's handy DetectContentType function. Always returns a valid
 	// content-type by returning "application/octet-stream" if no others seemed to match.
 	return http.DetectContentType(buffer)
 }

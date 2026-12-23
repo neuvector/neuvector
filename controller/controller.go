@@ -52,15 +52,15 @@ var Ctrler, parentCtrler share.CLUSController
 type ctrlEnvInfo struct {
 	startsAt time.Time
 	// procDir           string
-	cgroupMemory      string
-	cgroupCPUAcct     string
-	runInContainer    bool
-	debugCPath        bool
-	customBenchmark   bool
-	autoProfieCapture uint64
-	memoryLimit       uint64
-	peakMemoryUsage   uint64
-	snapshotMemStep   uint64
+	cgroupMemory       string
+	cgroupCPUAcct      string
+	runInContainer     bool
+	debugCPath         bool
+	customBenchmark    bool
+	autoProfileCapture uint64
+	memoryLimit        uint64
+	peakMemoryUsage    uint64
+	snapshotMemStep    uint64
 }
 
 var ctrlEnv ctrlEnvInfo
@@ -362,15 +362,15 @@ func main() {
 		log.Error("Invalid port value. Exit!")
 		os.Exit(-2)
 	}
-	ctrlEnv.autoProfieCapture = 1 // default
+	ctrlEnv.autoProfileCapture = 1 // default
 	if *autoProfile != 1 {
 		if *autoProfile < 0 {
-			ctrlEnv.autoProfieCapture = 0 // no auto profile
+			ctrlEnv.autoProfileCapture = 0 // no auto profile
 			log.WithFields(log.Fields{"auto-profile": *autoProfile}).Error("Invalid value, disable auto-profile")
 		} else {
-			ctrlEnv.autoProfieCapture = (uint64)(*autoProfile)
+			ctrlEnv.autoProfileCapture = (uint64)(*autoProfile)
 		}
-		log.WithFields(log.Fields{"auto-profile": ctrlEnv.autoProfieCapture}).Info()
+		log.WithFields(log.Fields{"auto-profile": ctrlEnv.autoProfileCapture}).Info()
 	}
 	if *custom_check_control == share.CustomCheckControl_Loose || *custom_check_control == share.CustomCheckControl_Strict {
 		ctrlEnv.customBenchmark = true
@@ -886,7 +886,7 @@ func main() {
 		}
 		verUpdated := clusHelper.UpgradeClusterKV(nvImageVersion)
 		if Ctrler.Leader || verUpdated {
-			// corss-check existing CRs in k9s in situations:
+			// cross-check existing CRs in k9s in situations:
 			// 1. the 1st lead controller in fresh deployment
 			// 2. the 1st new-version controller in rolling upgrade
 			crossCheckCRD = true
@@ -1222,13 +1222,13 @@ func main() {
 		ctrlEnv.snapshotMemStep = ctrlEnv.memoryLimit / 10
 		memSnapshotMark := ctrlEnv.memoryLimit * 3 / 5             // 60% as starting point
 		memStatsControllerResetMark := ctrlEnv.memoryLimit * 3 / 4 // 75% as starting point
-		if ctrlEnv.autoProfieCapture > 1 {
-			var mark = (uint64)(ctrlEnv.autoProfieCapture * 1024 * 1024) // into mega bytes
+		if ctrlEnv.autoProfileCapture > 1 {
+			var mark = (uint64)(ctrlEnv.autoProfileCapture * 1024 * 1024) // into mega bytes
 			memSnapshotMark = mark * 3 / 5
 			ctrlEnv.snapshotMemStep = mark / 10
 		}
 
-		if ctrlEnv.autoProfieCapture > 0 {
+		if ctrlEnv.autoProfileCapture > 0 {
 			log.WithFields(log.Fields{"Step": ctrlEnv.snapshotMemStep, "Snapshot_At": memSnapshotMark}).Info("Memory Snapshots")
 		} else {
 			memCheckTicker.Stop()
@@ -1344,8 +1344,8 @@ func amendNotPrivilegedMode() error {
 }
 
 func nvHasK8sSecretRbac(logging bool) bool {
-	k8sRbacRequried := []string{resource.NvSecretRole, resource.NvSecretControllerRole}
-	errs, _ := resource.VerifyNvRbacRoles(k8sRbacRequried, false, logging)
-	errs2, _ := resource.VerifyNvRbacRoleBindings(k8sRbacRequried, false, logging)
+	k8sRbacRequired := []string{resource.NvSecretRole, resource.NvSecretControllerRole}
+	errs, _ := resource.VerifyNvRbacRoles(k8sRbacRequired, false, logging)
+	errs2, _ := resource.VerifyNvRbacRoleBindings(k8sRbacRequired, false, logging)
 	return len(errs) == 0 && len(errs2) == 0
 }

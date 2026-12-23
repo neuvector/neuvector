@@ -223,7 +223,7 @@ func (s *ScanUtil) GetRunningPackages(id string, objType share.ScanObjectType, p
 	}
 
 	if len(files) == 0 {
-		log.WithFields(log.Fields{"id": id}).Debug("Empty libary files")
+		log.WithFields(log.Fields{"id": id}).Debug("Empty library files")
 		return nil, share.ScanErrorCode_ScanErrNotSupport
 	}
 	buf, err := utils.MakeTar(files)
@@ -464,7 +464,7 @@ func ParseRegistryURI(ur string) (string, error) {
 		return "", err
 	}
 	if u.Scheme != "http" && u.Scheme != "https" {
-		return "", fmt.Errorf("unsupport registry schema")
+		return "", fmt.Errorf("unsupported registry schema")
 	}
 	uf := u.String()
 	if !strings.HasSuffix(uf, "/") {

@@ -49,7 +49,7 @@ func PopulateQueryStat(queryStat *QueryStat) (int, error) {
 	for retry := 0; retry < 50; retry++ {
 		result, err := dbHandle.Exec(sql, args...)
 		if err != nil {
-			if shouleRetry(err) {
+			if shouldRetry(err) {
 				time.Sleep(time.Millisecond * time.Duration(retry*retry))
 				lastErr = err
 				continue
@@ -65,7 +65,7 @@ func PopulateQueryStat(queryStat *QueryStat) (int, error) {
 		return int(lastInsertID), nil
 	}
 
-	if lastErr != nil && shouleRetry(lastErr) {
+	if lastErr != nil && shouldRetry(lastErr) {
 		return 0, lastErr
 	}
 
@@ -73,7 +73,7 @@ func PopulateQueryStat(queryStat *QueryStat) (int, error) {
 }
 
 func GetQueryStat(token string) (*QueryStat, error) {
-	if err := vaildateQueryID(token); err != nil {
+	if err := validateQueryID(token); err != nil {
 		return nil, err
 	}
 	dialect := goqu.Dialect("sqlite3")
@@ -88,7 +88,7 @@ func GetQueryStat(token string) (*QueryStat, error) {
 	for retry := 0; retry < 50; retry++ {
 		rows, err := dbHandle.Query(sql, args...)
 		if err != nil {
-			if shouleRetry(err) {
+			if shouldRetry(err) {
 				time.Sleep(time.Millisecond * time.Duration(retry*retry))
 				lastErr = err
 				continue
@@ -109,7 +109,7 @@ func GetQueryStat(token string) (*QueryStat, error) {
 		break
 	}
 
-	if lastErr != nil && shouleRetry(lastErr) {
+	if lastErr != nil && shouldRetry(lastErr) {
 		return nil, lastErr
 	}
 
@@ -256,7 +256,7 @@ func deleteSessionTempTableInMemDb(queryID string) error {
 		break
 	}
 	if err != nil {
-		err = fmt.Errorf("too many failed attemps: %w", err)
+		err = fmt.Errorf("too many failed attempts: %w", err)
 	}
 
 	return err

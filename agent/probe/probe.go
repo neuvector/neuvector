@@ -61,7 +61,7 @@ type Probe struct {
 	chanEvalAppPid  chan int // pid
 	selfID          string   // enforcer/allinone container id
 	podID           string
-	agentSessionID  int // session processs ID for agent/container process launcher
+	agentSessionID  int // session process ID for agent/container process launcher
 	resetIoNodes    bool
 	resetProcTbl    bool //  patch netlink overflow and lost packets
 	deferCStartRpt  bool // defer start container report
@@ -248,7 +248,7 @@ func (p *Probe) loop() {
 				}
 			}
 
-			// only active when netlink is not avaialable
+			// only active when netlink is not available
 			if !p.pidNetlink {
 				if !scan {
 					pidSetNew = osutil.GetAllProcesses()
@@ -272,7 +272,7 @@ func (p *Probe) loop() {
 // a dedicated service for reporting system
 func (p *Probe) delayProcReportService() {
 	for {
-		pid := <-p.chanEvalAppPid // serialize in the occuring sequence
+		pid := <-p.chanEvalAppPid // serialize in the occurring sequence
 		p.evalNewRunningApp(pid)
 	}
 }

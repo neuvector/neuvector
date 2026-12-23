@@ -1285,7 +1285,7 @@ func RestoreContainerNs(pid int, containerNs netns.NsHandle, pairs []*InterceptP
 	return err
 }
 
-// Continer stops, we only need to clean-up ports and flows in our namespace
+// Container stops, we only need to clean-up ports and flows in our namespace
 func CleanupContainer(pid int, intcpPairs []*InterceptPair) error {
 	log.WithFields(log.Fields{"pid": pid}).Debug("")
 

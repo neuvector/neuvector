@@ -550,7 +550,7 @@ func updateFileAccessRule(group string, conf *monitorProfile) {
 	}
 }
 
-// a dedicated service for reporting system with serialized in the occuring sequence
+// a dedicated service for reporting system with serialized in the occurring sequence
 var fileRuleEntries []*share.CLUSFileAccessRuleReq = make([]*share.CLUSFileAccessRuleReq, 0)
 var fileRuleEntryMux sync.Mutex
 

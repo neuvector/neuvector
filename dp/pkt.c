@@ -585,7 +585,7 @@ int dp_data_add_port_pair(const char *vin_iface, const char *vex_iface, const ch
     } 
     ctx_ex->quar = quar;
 
-    // All resouce allocated, add to list and map, link them 
+    // All resource allocated, add to list and map, link them 
     if (new_in) {
         ctx_in->peer_ctx = ctx_ex;
         if (dp_epoll_add_ctx(ctx_in, thr_id) < 0) {
@@ -896,7 +896,7 @@ void *dp_data_thr(void *args)
 #define SHORT_WAIT 2
 #define LONG_WAIT  1000
     // Even at packet rate of 1M pps, wait 0.002s means 2K packets. DP queue should
-    // be able to accomodate it. Increase wait duration reduce idle CPU usage, but
+    // be able to accommodate it. Increase wait duration reduce idle CPU usage, but
     // worsen the latency, such as ping latency in protect mode.
     tmo = SHORT_WAIT;
     uint32_t last_seconds = g_seconds;

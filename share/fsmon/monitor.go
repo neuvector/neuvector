@@ -273,7 +273,7 @@ func bIgnoredErrors(err error) bool {
 func (w *FileWatch) sendMsg(cid string, path string, event uint32, pInfo []*ProcInfo, mode string) {
 	eventMsg, ok := fileEventMsg[event]
 	if !ok {
-		log.WithFields(log.Fields{"path": path, "event": eventMsg}).Error("FMON: Unkown event")
+		log.WithFields(log.Fields{"path": path, "event": eventMsg}).Error("FMON: Unknown event")
 		return
 	}
 
@@ -290,7 +290,7 @@ func (w *FileWatch) sendMsg(cid string, path string, event uint32, pInfo []*Proc
 		}
 
 		w.sendrpt(&msg)
-		//	log.WithFields(log.Fields{"file": path, "container": cid}).Debug("File modified catched")
+		//	log.WithFields(log.Fields{"file": path, "container": cid}).Debug("File modified caught")
 		return
 	}
 	// check whether the file was modified by same process.
@@ -321,7 +321,7 @@ func (w *FileWatch) sendMsg(cid string, path string, event uint32, pInfo []*Proc
 			}
 
 			w.sendrpt(&msg)
-			//	log.WithFields(log.Fields{"file": path, "container": cid}).Debug("File modified catched")
+			//	log.WithFields(log.Fields{"file": path, "container": cid}).Debug("File modified caught")
 		} else {
 			log.WithFields(log.Fields{"file": path, "container": cid, "pInfo": pi}).Debug("duplicate File modified")
 		}

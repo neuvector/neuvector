@@ -27,7 +27,7 @@ static bool mongodb_check_opcode(uint32_t op_code, bool client)
         return true;
     case 2001: //Update
     case 2002: //Insert
-    case 2003: //reservered , GetByOID formerly
+    case 2003: //reserved , GetByOID formerly
     case 2004: //Query
     case 2005: //GetMore
     case 2006: //Delete

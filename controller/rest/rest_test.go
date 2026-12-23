@@ -64,7 +64,7 @@ func TestFilterStrEq(t *testing.T) {
 	}
 }
 
-func TestFilterStrEqNegtive(t *testing.T) {
+func TestFilterStrEqNegative(t *testing.T) {
 	var filters []restFieldFilter
 	filters = append(filters,
 		restFieldFilter{
@@ -213,7 +213,7 @@ func TestFilterBoolInvalidValue(t *testing.T) {
 	rf := restNewFilter(&star, filters)
 
 	if !rf.Filter(&sun) {
-		t.Fatalf("Ignore unparseable value. Should be accepted.")
+		t.Fatalf("Ignore unparsable value. Should be accepted.")
 	}
 }
 

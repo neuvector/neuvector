@@ -114,7 +114,7 @@ func filterComplianceChecks(items []*api.RESTBenchItem, cpf *complianceProfileFi
 	}
 }
 
-func handlerGetAvaiableComplianceFilter(w http.ResponseWriter, r *http.Request, ps httprouter.Params) {
+func handlerGetAvailableComplianceFilter(w http.ResponseWriter, r *http.Request, ps httprouter.Params) {
 	log.WithFields(log.Fields{"URL": r.URL.String()}).Debug()
 	defer r.Body.Close()
 
@@ -130,7 +130,7 @@ func handlerGetAvaiableComplianceFilter(w http.ResponseWriter, r *http.Request, 
 
 	for _, profile := range profiles {
 		for _, entry := range profile.Entries {
-			// Remove the exisiting one before user profile update.
+			// Remove the existing one before user profile update.
 			for _, compliance := range metaMap[entry.TestNum].Tags {
 				complianceFilterMap[compliance]--
 			}
@@ -149,7 +149,7 @@ func handlerGetAvaiableComplianceFilter(w http.ResponseWriter, r *http.Request, 
 	}
 
 	resp := api.RESTAvaiableComplianceFilter{AvailableFilter: availableFilters}
-	restRespSuccess(w, r, &resp, acc, login, nil, "Get avaiable compliance filter")
+	restRespSuccess(w, r, &resp, acc, login, nil, "Get available compliance filter")
 }
 
 func handlerComplianceProfileList(w http.ResponseWriter, r *http.Request, ps httprouter.Params) {
@@ -200,7 +200,7 @@ func handlerComplianceProfileShow(w http.ResponseWriter, r *http.Request, ps htt
 func configComplianceProfileEntry(ccp *share.CLUSComplianceProfile, re *api.RESTComplianceProfileEntry) error {
 	_, metaMap := scanUtils.GetComplianceMeta(scanUtils.V1)
 	if _, ok := metaMap[re.TestNum]; !ok {
-		return errors.New("Unknonwn compliance ID")
+		return errors.New("Unknown compliance ID")
 	}
 
 	// Make sure empty tags is allowed

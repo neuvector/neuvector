@@ -71,7 +71,7 @@ var curIncidentIndex int = 0
 var auditCache []*api.Audit = make([]*api.Audit, logCacheSize)
 var curAuditIndex int = 0
 
-// This is currently used to record policy voilation logs. It's not really a traffic log,
+// This is currently used to record policy violation logs. It's not really a traffic log,
 // but an aggregated record.
 func (m CacheMethod) GetViolations(acc *access.AccessControl) []*api.Violation {
 	logs := make([]*api.Violation, 0)
@@ -2040,7 +2040,7 @@ func scanReport2ScanLog(id string, objType share.ScanObjectType, report *share.C
 	clog.HighCnt = len(highs)
 	clog.MediumCnt = len(meds)
 	if systemConfigCache.SingleCVEPerSyslog {
-		// if only reporting one cve per event, we will add the vulnerabile info.
+		// if only reporting one cve per event, we will add the vulnerable info.
 		// the vul. list will not be included in the log
 		for _, v := range reportedVuls {
 			scanUtils.FillVul(nvdb.GlobalCVECache(), v)

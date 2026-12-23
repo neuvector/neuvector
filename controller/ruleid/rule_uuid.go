@@ -18,8 +18,8 @@ import (
 // //////
 type ProcessRuleIDHelper interface {
 	ResetProcessUuidRuleMap() bool
-	AddProcesProfile(pp *share.CLUSProcessProfile)
-	DeleteProcesProfile(pp *share.CLUSProcessProfile)
+	AddProcessProfile(pp *share.CLUSProcessProfile)
+	DeleteProcessProfile(pp *share.CLUSProcessProfile)
 	FindProcessRuleToRest(uuid_str string, acc *access.AccessControl) (*api.RESTProcessUuidEntry, error)
 }
 
@@ -147,7 +147,7 @@ func pRule2ApiEntry(pRule *share.ProcRule) *api.RESTProcessUuidEntry {
 	}
 }
 
-func fillSystemResevedProcessRule(uuid string) *api.RESTProcessUuidEntry {
+func fillSystemReservedProcessRule(uuid string) *api.RESTProcessUuidEntry {
 	var name string
 	if !strings.HasPrefix(uuid, share.CLUSReservedUuidPrefix) {
 		return nil
@@ -182,7 +182,7 @@ func fillSystemResevedProcessRule(uuid string) *api.RESTProcessUuidEntry {
 }
 
 // //////////////////////
-func (pc *uuidPRuleCache) calculte_uuid_rules(acc *access.AccessControl) {
+func (pc *uuidPRuleCache) calculate_uuid_rules(acc *access.AccessControl) {
 	pc.pendingCacheLock.Lock()
 	proc_update := pc.pendingProcProfile_u.Clone()
 	proc_delete := pc.pendingProcProfile_d.Clone()
@@ -216,7 +216,7 @@ func (pc *uuidPRuleCache) ruleIdTimerLoop() {
 	calculateTicker := time.Tick(time.Second * time.Duration(calculateInterval))
 	log.Info("UUID: timer starts")
 	for range calculateTicker {
-		pc.calculte_uuid_rules(acc)
+		pc.calculate_uuid_rules(acc)
 	}
 }
 
@@ -267,7 +267,7 @@ func (pc *uuidPRuleCache) ResetProcessUuidRuleMap() bool {
 }
 
 // /// from cacher
-func (pc *uuidPRuleCache) AddProcesProfile(pp *share.CLUSProcessProfile) {
+func (pc *uuidPRuleCache) AddProcessProfile(pp *share.CLUSProcessProfile) {
 	profile := *pp // local copy
 	pc.pendingCacheLock.Lock()
 	defer pc.pendingCacheLock.Unlock()
@@ -275,7 +275,7 @@ func (pc *uuidPRuleCache) AddProcesProfile(pp *share.CLUSProcessProfile) {
 }
 
 // /// from cacher
-func (pc *uuidPRuleCache) DeleteProcesProfile(pp *share.CLUSProcessProfile) {
+func (pc *uuidPRuleCache) DeleteProcessProfile(pp *share.CLUSProcessProfile) {
 	profile := *pp // local copy
 	pc.pendingCacheLock.Lock()
 	defer pc.pendingCacheLock.Unlock()
@@ -285,7 +285,7 @@ func (pc *uuidPRuleCache) DeleteProcesProfile(pp *share.CLUSProcessProfile) {
 // /// REST lookup function
 func (pc *uuidPRuleCache) FindProcessRuleToRest(uuid_str string, acc *access.AccessControl) (*api.RESTProcessUuidEntry, error) {
 	// is it a system reserved uuid
-	if entry := fillSystemResevedProcessRule(uuid_str); entry != nil {
+	if entry := fillSystemReservedProcessRule(uuid_str); entry != nil {
 		return entry, nil
 	}
 

@@ -81,8 +81,8 @@ func testWalkPath_bin(t *testing.T) {
 	fmt.Printf("TestWalkPath_bin: Done\n\n")
 }
 
-func testWalkPakcages(t *testing.T) {
-	fmt.Printf("TestWalkPakcages: Start ...\n")
+func testWalkPackages(t *testing.T) {
+	fmt.Printf("TestWalkPackages: Start ...\n")
 	tm := initEnv()
 	req := workerlet.WalkGetPackageRequest{
 		Pid:     rootPid,
@@ -95,7 +95,7 @@ func testWalkPakcages(t *testing.T) {
 	if err != nil {
 		t.Errorf("")
 	}
-	fmt.Printf("testWalkPakcages: Done\n\n")
+	fmt.Printf("testWalkPackages: Done\n\n")
 }
 
 func testWalkSecrets(t *testing.T) {

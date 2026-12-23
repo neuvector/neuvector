@@ -184,7 +184,7 @@ func sortProbeContainerByNetMode(starts utils.Set) []*container.ContainerMetaExt
 	for start := range starts.Iter() {
 		s := start.(*share.ProbeContainerStart)
 		if info, err := global.RT.GetContainer(s.Id); err == nil {
-			if info.Running && info.Pid == 0 { // cri-o: fault-tolerent for http channel errors
+			if info.Running && info.Pid == 0 { // cri-o: fault-tolerant for http channel errors
 				info.Pid = s.RootPid_alt
 				log.WithFields(log.Fields{"id": s.Id, "rootPid": info.Pid}).Debug("PROC: Update")
 			}
@@ -369,15 +369,15 @@ func main() {
 		log.WithFields(log.Fields{"period": *policy_puller}).Info("policy pull regulator")
 	}
 
-	agentEnv.autoProfieCapture = 1 // default
+	agentEnv.autoProfileCapture = 1 // default
 	if *autoProfile != 1 {
 		if *autoProfile < 0 {
-			agentEnv.autoProfieCapture = 0 // no profile
+			agentEnv.autoProfileCapture = 0 // no profile
 			log.WithFields(log.Fields{"auto-profile": *autoProfile}).Error("Invalid value, disable auto-profile")
 		} else {
-			agentEnv.autoProfieCapture = (uint64)(*autoProfile)
+			agentEnv.autoProfileCapture = (uint64)(*autoProfile)
 		}
-		log.WithFields(log.Fields{"auto-profile": agentEnv.autoProfieCapture}).Info()
+		log.WithFields(log.Fields{"auto-profile": agentEnv.autoProfileCapture}).Info()
 	}
 
 	if *custom_check_control == share.CustomCheckControl_Loose || *custom_check_control == share.CustomCheckControl_Strict {
@@ -705,7 +705,7 @@ func main() {
 		GetContainerPid:      cbGetContainerPid,
 		GetAllContainerList:  cbGetAllContainerList,
 		RerunKubeBench:       cbRerunKube,
-		GetEstimateProcGroup: cbEstimateDeniedProcessdByGroup,
+		GetEstimateProcGroup: cbEstimateDeniedProcessByGroup,
 		GetServiceGroupName:  cbGetLearnedGroupName,
 		FAEndChan:            faEndChan,
 		DeferContStartRpt:    bPassiveContainerDetect,

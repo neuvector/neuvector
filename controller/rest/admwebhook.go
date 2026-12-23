@@ -301,7 +301,7 @@ func parsePodSpec(objectMeta *metav1.ObjectMeta, spec *corev1.PodSpec, isEphemer
 			}
 
 			envVars := make(map[string]string)
-			regualrEnvVars := make(map[string]string) // reducing false-positive cases from "ValueFrom" types
+			regularEnvVars := make(map[string]string) // reducing false-positive cases from "ValueFrom" types
 			for _, env := range c.Env {
 				if env.Value == "" {
 					if env.ValueFrom != nil {
@@ -345,7 +345,7 @@ func parsePodSpec(objectMeta *metav1.ObjectMeta, spec *corev1.PodSpec, isEphemer
 					}
 				} else {
 					envVars[env.Name] = env.Value
-					regualrEnvVars[env.Name] = env.Value
+					regularEnvVars[env.Name] = env.Value
 				}
 			}
 			/*[2019/Apr.] do not enable ConfigMap support for env vars yet
@@ -432,7 +432,7 @@ func parsePodSpec(objectMeta *metav1.ObjectMeta, spec *corev1.PodSpec, isEphemer
 				}
 			}
 
-			admContainerInfo.EnvSecrets = scanEnvVarSecrets(regualrEnvVars)
+			admContainerInfo.EnvSecrets = scanEnvVarSecrets(regularEnvVars)
 
 			if spec.SecurityContext != nil {
 				// pod selinux options
@@ -867,7 +867,7 @@ func aggregateLogs(reqResult *nvsysadmission.AdmCtrlReqEvalResult, ownerUID stri
 		cachedLog.Count++
 		cachedLog.Props[nvsysadmission.AuditLogPropLastLogAt] = api.RESTTimeString(time.Now().UTC())
 		if cachedLog.Count >= uint32(replicasInOwner) {
-			// this audit log is for the last pod resource under its owning resource that has replicas > 1. stop aggregration for the same image/owner
+			// this audit log is for the last pod resource under its owning resource that has replicas > 1. stop aggregation for the same image/owner
 			delete(aggrLogsCache, key)
 			cachedLog.ReportedAt = time.Now().UTC()
 			return false, cachedLog
@@ -1316,7 +1316,7 @@ func (whsvr *WebhookServer) validate(ar *admissionv1beta1.AdmissionReview, globa
 						if assessResult.CriticalMatch.IsFedRule {
 							ruleScope = "federal "
 						}
-						msg := fmt.Sprintf("conatiner %s matches %sallow rule id %d with criteria: %s",
+						msg := fmt.Sprintf("container %s matches %sallow rule id %d with criteria: %s",
 							assessResult.ContainerImageInfo.Name, ruleScope, assessResult.CriticalMatch.RuleID, assessResult.CriticalMatch.RuleDetails)
 						allowedContainers = append(allowedContainers, msg)
 					}
@@ -1467,7 +1467,7 @@ func (whsvr *WebhookServer) serveWithTimeStamps(w http.ResponseWriter, r *http.R
 	// verify the content type is accurate
 	contentType := r.Header.Get("Content-Type")
 	if contentType != "application/json" {
-		log.WithFields(log.Fields{"contentType": contentType}).Error("unexpectd header")
+		log.WithFields(log.Fields{"contentType": contentType}).Error("unexpected header")
 		http.Error(w, "invalid Content-Type, expect `application/json`", http.StatusUnsupportedMediaType)
 		if !nvStatusReq {
 			cacher.UpdateLocalAdmCtrlStats(category, nvsysadmission.ReqErrored)
@@ -1661,7 +1661,7 @@ func k8sWebhookRestServer(svcName string, port uint, clientAuth, debug bool) {
 	}()
 
 	log.WithFields(log.Fields{"port": port, "svcName": svcName}).Info("Started Admission REST server")
-	// listening OS shutdown singal
+	// listening OS shutdown signal
 	signalChan := make(chan os.Signal, 1)
 	signal.Notify(signalChan, syscall.SIGINT, syscall.SIGTERM)
 

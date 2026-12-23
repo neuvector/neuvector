@@ -113,7 +113,7 @@ var userMutex sync.RWMutex
 const idLength int = 6
 
 const jwtTokenLife = time.Hour * 6
-const jwtExpiredTokenSessionWindow = time.Minute * 5 // A heristic way to reduce session number
+const jwtExpiredTokenSessionWindow = time.Minute * 5 // A heuristic way to reduce session number
 const jwtFedTokenLife = time.Minute * 60
 const jwtFedJointTicketLife = time.Minute * 2 // for ticket used in requests from joint cluster to master cluster
 const jwtIbmSaTokenLife = time.Minute * 30
@@ -1430,7 +1430,7 @@ func jwtValidateToken(encryptedToken, secret string, rsaPublicKey *rsa.PublicKey
 	}
 
 	if err != nil {
-		// if it's a joint cluster and rsa verfication of the token from master cluster fails,
+		// if it's a joint cluster and rsa verification of the token from master cluster fails,
 		// reload its joint public key from kv
 		if err.Error() == rsa.ErrVerification.Error() && secret != "" && rsaPublicKey == nil {
 			reloadJointPubPrivKey(api.FedRoleJoint, "")
@@ -1687,7 +1687,7 @@ func getAuthServersInOrder(acc *access.AccessControl) []*share.CLUSServer {
 	}
 
 	// If AuthOrder is not specified, create a list with remote auth server. Put local auth as
-	// the first: in case remote server is not accessiable, the user can login with local account.
+	// the first: in case remote server is not accessible, the user can login with local account.
 	servers = append(servers, &share.CLUSServer{Name: api.AuthServerLocal})
 
 	if cfg.AuthByPlatform {
@@ -2520,7 +2520,7 @@ func handlerAuthLogin(w http.ResponseWriter, r *http.Request, ps httprouter.Para
 			var msg string
 			if localAuthResult.userFound {
 				if errLocalAuth != nil {
-					// when a user exists in local & ldap and both auth failed, we adop the errot message from local auth
+					// when a user exists in local & ldap and both auth failed, we adop the error message from local auth
 					msg = errLocalAuth.Error()
 				} else if err != nil {
 					msg = err.Error()
@@ -2557,7 +2557,7 @@ func handlerAuthLogin(w http.ResponseWriter, r *http.Request, ps httprouter.Para
 						if user.FailedLoginCount > 0 {
 							user.FailedLoginCount--
 							if user.FailedLoginCount < uint32(localAuthResult.blockAfterFailedCount) {
-								// case: after restoring user's FailedLoginCount, it doesn't match the "block M minutes after N failed login attemps"
+								// case: after restoring user's FailedLoginCount, it doesn't match the "block M minutes after N failed login attempts"
 								user.BlockLoginSince = time.Time{}
 							}
 							if err := clusHelper.PutUserRev(user, rev); err != nil {

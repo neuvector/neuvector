@@ -73,7 +73,7 @@ func TestVulnerabilityProfile(t *testing.T) {
 	}
 	for _, n := range negtives {
 		if vpf.filterOneVulREST(&n.v, n.domains, n.image) {
-			t.Errorf("Vulnerability negtive test fails: %v", n)
+			t.Errorf("Vulnerability negative test fails: %v", n)
 		}
 	}
 
@@ -90,7 +90,7 @@ func TestVulnerabilityProfile(t *testing.T) {
 	for _, s := range tests {
 		r := vpf.FilterVulREST([]*api.RESTVulnerability{&s.v}, s.idns, s.tag)
 		if !s.skip && len(r) == 0 {
-			t.Errorf("Vulnerability negtive test fails: %v", s)
+			t.Errorf("Vulnerability negative test fails: %v", s)
 		} else if s.skip {
 			if s.tag == "" && len(r) != 0 {
 				t.Errorf("Vulnerability positive test fails: %v", s)

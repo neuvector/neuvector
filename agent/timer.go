@@ -77,18 +77,18 @@ func statsLoop(bPassiveContainerDetect bool) {
 	agentEnv.snapshotMemStep = agentEnv.memoryLimit / 10
 	memSnapshotMark := agentEnv.memoryLimit * 3 / 5          // 60% as starting point
 	memStatsEnforcerResetMark = agentEnv.memoryLimit * 3 / 4 // 75% as starting point
-	if agentEnv.autoProfieCapture > 1 {
-		var mark uint64 = (uint64)(agentEnv.autoProfieCapture * 1024 * 1024) // into mega bytes
+	if agentEnv.autoProfileCapture > 1 {
+		var mark uint64 = (uint64)(agentEnv.autoProfileCapture * 1024 * 1024) // into mega bytes
 		memSnapshotMark = mark * 3 / 5
 		agentEnv.snapshotMemStep = mark / 10
 	}
 
-	if agentEnv.autoProfieCapture > 0 {
+	if agentEnv.autoProfileCapture > 0 {
 		log.WithFields(log.Fields{"Step": agentEnv.snapshotMemStep, "Snapshot_At": memSnapshotMark}).Info("Memory Snapshots")
 	} else {
 		memCheckTicker.Stop()
 	}
-	if agentEnv.runWithController { // effctive by the enforcer alone
+	if agentEnv.runWithController { // effective by the enforcer alone
 		memStatsTicker.Stop()
 	} else {
 		log.WithFields(log.Fields{"Controlled_Limit": agentEnv.memoryLimit, "Controlled_At": memStatsEnforcerResetMark}).Info("Memory Resource")
@@ -627,7 +627,7 @@ func updateHostConnection(conns []*dp.ConnectionData) {
 			id = &conn.ClientWL
 		}
 
-		// To be consistent with non-host-mode platform container, ignore the connection reprot
+		// To be consistent with non-host-mode platform container, ignore the connection report
 		c, ok := gInfoReadActiveContainer(*id)
 		if !ok {
 			continue

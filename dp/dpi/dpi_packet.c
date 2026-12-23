@@ -1172,7 +1172,7 @@ int dpi_inspect_ethernet(dpi_packet_t *p)
 
     // pattern match
     if ((dlp_detect || waf_detect) && ((p->session == NULL ||
-                  !FLAGS_TEST(p->session->flags, DPI_SESS_FLAG_IGNOR_PATTERN)) &&
+                  !FLAGS_TEST(p->session->flags, DPI_SESS_FLAG_IGNORE_PATTERN)) &&
         !FLAGS_TEST(p->flags, DPI_PKT_FLAG_SKIP_PATTERN))){
 
         bool continue_detect = true;
@@ -1205,7 +1205,7 @@ int dpi_inspect_ethernet(dpi_packet_t *p)
         }
 
         if (p->session != NULL && !continue_detect) {
-            FLAGS_SET(p->session->flags, DPI_SESS_FLAG_IGNOR_PATTERN);
+            FLAGS_SET(p->session->flags, DPI_SESS_FLAG_IGNORE_PATTERN);
         }
     }
 

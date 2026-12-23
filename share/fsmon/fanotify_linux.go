@@ -161,7 +161,7 @@ func (fn *FaNotify) RemoveMonitorFile(path string) {
 
 	if r, ok := fn.roots[rootPid]; ok {
 		if ifd, exist := r.paths[rPath]; exist {
-			// if the file removed, the mark will be removed automaticly
+			// if the file removed, the mark will be removed automatically
 			err := fn.fa.Mark(faMarkDelFlags, ifd.mask, unix.AT_FDCWD, path)
 			if err != nil && !bIgnoredErrors(err) {
 				log.WithFields(log.Fields{"path": ifd.path, "err": err}).Error("file")
@@ -264,7 +264,7 @@ func (fn *FaNotify) Close() {
 
 	fn.bEnabled = false
 
-	//// backup plan: 5 seocnds for some docker cp cases
+	//// backup plan: 5 seconds for some docker cp cases
 	go func() {
 		time.Sleep(5 * time.Second)
 		fn.monitorExit()
@@ -663,7 +663,7 @@ func (fn *FaNotify) calculateResponse(pid, fd int, fmask uint64, perm bool) (boo
 		return true, mask, false, nil, pInfo
 	}
 
-	// permition decision
+	// permission decision
 	resp := true
 	if ifile.protect { // always verify app for block-access
 		resp = fn.lookupRule(r, ifile, pInfo, linkPath)
@@ -696,7 +696,7 @@ func (fn *FaNotify) lookupRule(r *rootFd, ifile *IFile, pInfo *ProcInfo, linkPat
 	fn.mux.Lock()
 	defer fn.mux.Unlock()
 
-	// if the process name or path empty, cannot check permision
+	// if the process name or path empty, cannot check permission
 	if r.rules == nil || pInfo.Path == "" {
 		log.WithFields(log.Fields{"path": linkPath, "procPath": pInfo.Path}).Debug("FMON: no rule")
 		return true
