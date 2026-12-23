@@ -1368,6 +1368,10 @@ func syncFedMasterInitCfgWith(readCfg func() ([]byte, error), isLeader func() bo
 	if err := clusHelper.PutFedMembership(membership); err != nil {
 		return err
 	}
+	// The membership watch reloads these through GetFedMembership(), which returns nil on a read error.
+	// Set them here so this controller uses the synced values even if that reload fails.
+	_fixedJoinToken = rconf.JoinToken
+	_allowSameK8sUidRejoin = rconf.AllowSameK8sUidRejoin
 	log.WithFields(log.Fields{"allowSameK8sUidRejoin": rconf.AllowSameK8sUidRejoin, "fixedJoinTokenSet": rconf.JoinToken != ""}).
 		Info("synced fedinitcfg into federation membership")
 	return nil

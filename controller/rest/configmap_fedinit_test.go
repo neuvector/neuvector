@@ -98,10 +98,15 @@ func TestSyncFedMasterInitCfgWith(t *testing.T) {
 	// primary without the two fields -> both persisted, RestInfo untouched
 	h := newHelper(api.FedRoleMaster)
 	h.FedMembership.MasterCluster.RestInfo = share.CLUSRestServerInfo{Server: "other.example", Port: 1}
+	oldToken, oldRejoin := _fixedJoinToken, _allowSameK8sUidRejoin
+	_fixedJoinToken, _allowSameK8sUidRejoin = "", false
+	defer func() { _fixedJoinToken, _allowSameK8sUidRejoin = oldToken, oldRejoin }()
 	assert.NoError(t, syncFedMasterInitCfgWith(cfg(primaryYaml), leader))
 	assert.Equal(t, 1, h.puts)
 	assert.Equal(t, testFedJoinToken, h.FedMembership.MasterCluster.FixedJoinToken)
 	assert.True(t, h.FedMembership.MasterCluster.AllowSameK8sUidRejoin)
+	assert.Equal(t, testFedJoinToken, _fixedJoinToken)
+	assert.True(t, _allowSameK8sUidRejoin)
 	assert.Equal(t, "other.example", h.FedMembership.MasterCluster.RestInfo.Server)
 
 	// second run is a no-op
