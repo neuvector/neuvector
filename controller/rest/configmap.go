@@ -1157,7 +1157,9 @@ func handlefedcfg(yaml_data []byte, isLead bool) (string, error) {
 			}
 		}
 		if promote {
-			if m := clusHelper.GetFedMembership(); m != nil && m.FedRole != api.FedRoleNone {
+			if m, merr := clusHelper.GetFedMembershipWithError(); merr != nil {
+				err = merr
+			} else if m != nil && m.FedRole != api.FedRoleNone {
 				err = fmt.Errorf("it's not a standalone cluster(current cluster role: %s) before promotion", m.FedRole)
 			} else {
 				_fixedJoinToken = rconf.JoinToken
@@ -1179,7 +1181,10 @@ func handlefedcfg(yaml_data []byte, isLead bool) (string, error) {
 		}
 		if err == nil {
 			resultStr := "Failed to"
-			if m := clusHelper.GetFedMembership(); m != nil && m.FedRole == api.FedRoleMaster {
+			if m, merr := clusHelper.GetFedMembershipWithError(); merr != nil {
+				log.WithFields(log.Fields{"error": merr}).Error("cannot confirm primary role")
+				resultStr = "Unconfirmed:"
+			} else if m != nil && m.FedRole == api.FedRoleMaster {
 				resultStr = "Successfully"
 			}
 			msg = fmt.Sprintf("%s set up primary cluster for federation(%s:%d)",
@@ -1218,7 +1223,9 @@ func handlefedcfg(yaml_data []byte, isLead bool) (string, error) {
 			}
 		}
 		if join {
-			if m := clusHelper.GetFedMembership(); m != nil && m.FedRole != api.FedRoleNone {
+			if m, merr := clusHelper.GetFedMembershipWithError(); merr != nil {
+				err = merr
+			} else if m != nil && m.FedRole != api.FedRoleNone {
 				err = fmt.Errorf("it's not a standalone cluster(current cluster role: %s) before joining federation", m.FedRole)
 			} else {
 				reqData := api.RESTFedJoinReq{
@@ -1244,7 +1251,10 @@ func handlefedcfg(yaml_data []byte, isLead bool) (string, error) {
 		}
 		if err == nil {
 			resultStr := "Failed to"
-			if m := clusHelper.GetFedMembership(); m != nil && m.FedRole == api.FedRoleJoint {
+			if m, merr := clusHelper.GetFedMembershipWithError(); merr != nil {
+				log.WithFields(log.Fields{"error": merr}).Error("cannot confirm managed role")
+				resultStr = "Unconfirmed:"
+			} else if m != nil && m.FedRole == api.FedRoleJoint {
 				resultStr = "Successfully"
 			}
 			msg = fmt.Sprintf("%s set up managed cluster(%s:%d) to join federation(primary cluster: %s:%d)", resultStr,
