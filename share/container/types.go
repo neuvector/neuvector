@@ -556,13 +556,34 @@ func obtainRtEndpointFromKubelet(sys *system.SystemTools) (string, string, bool)
 	return "", "", false
 }
 
+const nvMonitorPath = "/usr/local/bin/monitor"
+
 func IsPidHost() bool { // pid host, pid-1 is the Linux bootup process
 	name, err := os.Readlink("/proc/1/exe")
-	if err != nil {
-		log.WithError(err).Debug("failed to read /proc/1/exe symlink")
+	if err == nil {
+		// nv containers: "monitor" is for the controller
+		return name != nvMonitorPath
 	}
-	// nv containers: "monitor" is for the controller
-	return name != "/usr/local/bin/monitor"
+	log.WithError(err).Debug("failed to read /proc/1/exe symlink")
+
+	// readlink(/proc/<pid>/exe) is gated by a ptrace "read" access check, which an LSM
+	// (e.g. AppArmor with stacked labels on Ubuntu 26.04) can deny even between processes
+	// of the same container. /proc/<pid>/cmdline is not ptrace-gated, so use it before
+	// concluding that we share the host's PID namespace.
+	if argv0, ok := readPid1Argv0(); ok {
+		log.WithFields(log.Fields{"argv0": argv0}).Debug("pid-1 identified from cmdline")
+		return argv0 != nvMonitorPath
+	}
+	return true // previous behavior when pid-1 cannot be identified at all
+}
+
+func readPid1Argv0() (string, bool) {
+	dat, err := os.ReadFile("/proc/1/cmdline")
+	if err != nil || len(dat) == 0 {
+		return "", false
+	}
+	argv0 := strings.SplitN(string(dat), "\x00", 2)[0]
+	return argv0, argv0 != ""
 }
 
 func justifyRuntimeSocketFile(rtPath string) (string, bool) {
