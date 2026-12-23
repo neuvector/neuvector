@@ -236,6 +236,7 @@ type ClusterHelper interface {
 	GetCrdSecurityRuleRecordList(crdKind string) map[string]*share.CLUSCrdSecurityRule
 
 	GetFedMembership() *share.CLUSFedMembership
+	GetFedMembershipWithError() (*share.CLUSFedMembership, error)
 	PutFedMembership(s *share.CLUSFedMembership) error
 	GetFedJointClusterList() *share.CLUSFedJoinedClusterList
 	PutFedJointClusterList(list *share.CLUSFedJoinedClusterList) error
@@ -3226,6 +3227,27 @@ func (m clusterHelper) GetFedMembership() *share.CLUSFedMembership {
 	}
 
 	return nil
+}
+
+// GetFedMembershipWithError is like GetFedMembership but reports kv read/decode failures.
+// It returns (nil, nil) when the membership key does not exist.
+func (m clusterHelper) GetFedMembershipWithError() (*share.CLUSFedMembership, error) {
+	key := share.CLUSFedKey(share.CLUSFedMembershipSubKey)
+	value, _, err := m.get(key)
+	if err != nil {
+		if errors.Is(err, common.ErrObjectNotFound) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	if value == nil {
+		return nil, nil
+	}
+	s := share.CLUSFedMembership{}
+	if err := dec.Unmarshal(value, &s); err != nil {
+		return nil, fmt.Errorf("failed to decode fed membership: %w", err)
+	}
+	return &s, nil
 }
 
 func (m clusterHelper) PutFedMembership(s *share.CLUSFedMembership) error {
