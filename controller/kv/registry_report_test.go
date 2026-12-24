@@ -101,11 +101,15 @@ func TestPutSummaryAndReportWritesSummaryLast(t *testing.T) {
 	withMemKV(t, 1024) // the summary fits; the report below is chunked
 	recordSleeps(t)
 
-	memPutBinary, memPut := kvPutBinary, kvPut
+	memPutBinary, memPut, memPutRev := kvPutBinary, kvPut, kvPutBinaryRev
 	var order []string
 	kvPutBinary = func(key string, value []byte) error {
 		order = append(order, key)
 		return memPutBinary(key, value)
+	}
+	kvPutBinaryRev = func(key string, value []byte, rev uint64) error {
+		order = append(order, key)
+		return memPutRev(key, value, rev)
 	}
 	kvPut = func(key string, value []byte) error {
 		order = append(order, key)

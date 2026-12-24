@@ -22,17 +22,22 @@ import (
 // withMemKV installs an in-memory KV backing the report helpers and restores the
 // real cluster primitives (and KVValueSizeMax) when the test ends. It returns the
 // backing map so tests can inspect stored keys. Like Consul, GetStoreKeys and
-// DeleteTree match keys by raw string prefix.
+// DeleteTree match keys by raw string prefix, and PutBinaryRev is a
+// check-and-set on the key's modify index (0 = key absent).
 func withMemKV(t *testing.T, sizeMax int) map[string][]byte {
 	t.Helper()
 	store := make(map[string][]byte)
+	revs := make(map[string]uint64)
+	var index uint64
 
 	origPutBinary, origPut, origGet := kvPutBinary, kvPut, kvGet
+	origGetRev, origPutBinaryRev := kvGetRev, kvPutBinaryRev
 	origGetStoreKeys, origDelete, origDeleteTree := kvGetStoreKeys, kvDelete, kvDeleteTree
 	origMax := cluster.KVValueSizeMax
 	origNow := reportNow
 	t.Cleanup(func() {
 		kvPutBinary, kvPut, kvGet = origPutBinary, origPut, origGet
+		kvGetRev, kvPutBinaryRev = origGetRev, origPutBinaryRev
 		kvGetStoreKeys, kvDelete, kvDeleteTree = origGetStoreKeys, origDelete, origDeleteTree
 		cluster.KVValueSizeMax = origMax
 		reportNow = origNow
@@ -46,6 +51,8 @@ func withMemKV(t *testing.T, sizeMax int) map[string][]byte {
 		cp := make([]byte, len(value))
 		copy(cp, value)
 		store[key] = cp
+		index++
+		revs[key] = index
 		return nil
 	}
 	kvPutBinary = putFn
@@ -55,6 +62,18 @@ func withMemKV(t *testing.T, sizeMax int) map[string][]byte {
 			return v, nil
 		}
 		return nil, cluster.ErrKeyNotFound
+	}
+	kvGetRev = func(key string) ([]byte, uint64, error) {
+		if v, ok := store[key]; ok {
+			return v, revs[key], nil
+		}
+		return nil, 0, cluster.ErrKeyNotFound
+	}
+	kvPutBinaryRev = func(key string, value []byte, rev uint64) error {
+		if revs[key] != rev {
+			return cluster.ErrPutCAS
+		}
+		return putFn(key, value)
 	}
 	kvGetStoreKeys = func(prefix string) ([]string, error) {
 		keys := []string{}
@@ -70,12 +89,14 @@ func withMemKV(t *testing.T, sizeMax int) map[string][]byte {
 	}
 	kvDelete = func(key string) error {
 		delete(store, key)
+		delete(revs, key)
 		return nil
 	}
 	kvDeleteTree = func(prefix string) error {
 		for k := range store {
 			if strings.HasPrefix(k, prefix) {
 				delete(store, k)
+				delete(revs, k)
 			}
 		}
 		return nil
@@ -394,7 +415,7 @@ func TestPutReportPointerFailureKeepsChunks(t *testing.T) {
 	genA := committedGen(t, store, testDataKey)
 	before := store[testDataKey]
 
-	kvPut = func(string, []byte) error { return fmt.Errorf("unknown outcome") }
+	kvPutBinaryRev = func(string, []byte, uint64) error { return fmt.Errorf("unknown outcome") }
 	require.Error(t, putReport(testDataKey, gzBlob(t, 2000)))
 
 	assert.Equal(t, before, store[testDataKey])
@@ -405,6 +426,72 @@ func TestPutReportPointerFailureKeepsChunks(t *testing.T) {
 		}
 	}
 	assert.Positive(t, others, "chunks must be kept: the pointer write may have succeeded")
+}
+
+// A put whose response is lost is retried with the same bytes. If the writer
+// lost the repo scan lock meanwhile, another save may already have replaced the
+// report and deleted this put's generation. The retry must not republish it.
+func TestPutReportDelayedRetryIsFenced(t *testing.T) {
+	cases := []struct {
+		name string
+		blob func(t *testing.T) []byte
+	}{
+		{name: "pointer", blob: func(t *testing.T) []byte { return gzBlob(t, 2000) }},
+		{name: "single value", blob: func(*testing.T) []byte { return fakeGz(10) }},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			withMemKV(t, 64)
+			require.NoError(t, putReport(testDataKey, gzBlob(t, 2000)))
+
+			memPutRev := kvPutBinaryRev
+			var reportB []byte
+			hooked := false
+			kvPutBinaryRev = func(key string, value []byte, rev uint64) error {
+				if key != testDataKey || hooked {
+					return memPutRev(key, value, rev)
+				}
+				hooked = true
+				// A's write commits, but its response is lost.
+				require.NoError(t, memPutRev(key, value, rev))
+				// B saves the same image and deletes A's generation as the one it replaced.
+				reportB = gzBlob(t, 2000)
+				require.NoError(t, putReport(testDataKey, reportB))
+				// A's put retries with the same bytes and revision.
+				return memPutRev(key, value, rev)
+			}
+
+			assert.ErrorIs(t, putReport(testDataKey, c.blob(t)), cluster.ErrPutCAS)
+			got, err := getReport(testDataKey)
+			require.NoError(t, err, "the committed report must stay readable")
+			assert.Equal(t, reportB, got)
+		})
+	}
+}
+
+func TestPutReportFailsWhenPointerUnreadable(t *testing.T) {
+	store := withMemKV(t, 64)
+	reportA := gzBlob(t, 2000)
+	require.NoError(t, putReport(testDataKey, reportA))
+	before := storeKeys(store)
+
+	kvGetRev = func(string) ([]byte, uint64, error) { return nil, 0, fmt.Errorf("down") }
+	require.Error(t, putReport(testDataKey, gzBlob(t, 2000)))
+	assert.Equal(t, before, storeKeys(store), "nothing is written without a revision to check against")
+}
+
+func TestGCKeepsChunksWhenPointerUnreadable(t *testing.T) {
+	store := withMemKV(t, 64)
+	live := genAt(-2 * time.Hour)
+	ptr, err := json.Marshal(reportManifest{Gen: live, Chunks: 1})
+	require.NoError(t, err)
+	store[testDataKey] = ptr
+	chunk := fmt.Sprintf("%s/%s/0", testDataKey, live)
+	store[chunk] = []byte("live chunk")
+
+	kvGetRev = func(string) ([]byte, uint64, error) { return nil, 0, fmt.Errorf("down") }
+	require.Error(t, gcReportChildren(testDataKey, "A", ""))
+	assert.Contains(t, store, chunk, "cleanup must not guess which generation is live")
 }
 
 func TestGetReportMissingChunk(t *testing.T) {

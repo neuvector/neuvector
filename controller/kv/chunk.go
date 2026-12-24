@@ -43,6 +43,8 @@ var (
 	kvPutBinary    = cluster.PutBinary
 	kvPut          = cluster.Put
 	kvGet          = cluster.Get
+	kvGetRev       = cluster.GetRev
+	kvPutBinaryRev = cluster.PutBinaryRev
 	kvGetStoreKeys = cluster.GetStoreKeys
 	kvDelete       = cluster.Delete
 	kvDeleteTree   = cluster.DeleteTree
@@ -97,32 +99,47 @@ func parseReportManifest(b []byte) (*reportManifest, error) {
 	return &man, nil
 }
 
-// currentReportGen returns the generation the pointer at key uses, or "" if the
-// key is missing, holds a single value, or can't be read.
-func currentReportGen(key string) string {
-	base, err := kvGet(key)
-	if err != nil || len(base) == 0 || isGzip(base) {
-		return ""
+// currentReportGen returns the generation the pointer at key uses ("" if the key
+// is missing, holds a single value, or holds a bad pointer) and the key's
+// revision (0 if missing). A read error is returned, not treated as "no pointer".
+func currentReportGen(key string) (string, uint64, error) {
+	base, rev, err := kvGetRev(key)
+	if errors.Is(err, cluster.ErrKeyNotFound) {
+		return "", 0, nil
+	} else if err != nil {
+		return "", 0, err
+	}
+	if len(base) == 0 || isGzip(base) {
+		return "", rev, nil
 	}
 	man, err := parseReportManifest(base)
 	if err != nil {
-		return ""
+		return "", rev, nil
 	}
-	return man.Gen
+	return man.Gen, rev, nil
 }
 
 // putReport stores the already-gzipped report blob at key. A report that fits in
 // one value is written directly. A larger one is written as chunks, then the
 // pointer. It does not write the summary.
 //
+// The value at key is written with a check-and-set on the revision read first.
+// A put whose response is lost is retried with the same bytes; if the writer
+// lost the repo scan lock meanwhile, another save may already have replaced the
+// report and deleted this generation. The check-and-set stops that retry from
+// republishing it. A conflict fails the attempt, and the caller retries.
+//
 // If writing a chunk fails, the chunks of this attempt are deleted: no pointer
 // can refer to them. If writing the pointer fails, they are kept, because the
 // write may have succeeded without a response; cleanup removes them later.
 func putReport(key string, gz []byte) error {
-	prevGen := currentReportGen(key)
+	prevGen, rev, err := currentReportGen(key)
+	if err != nil {
+		return fmt.Errorf("failed to read report pointer: %w", err)
+	}
 
 	if len(gz) < cluster.KVValueSizeMax {
-		if err := kvPutBinary(key, gz); err != nil {
+		if err := kvPutBinaryRev(key, gz, rev); err != nil {
 			return err
 		}
 		cleanupReport(key, "", prevGen)
@@ -146,7 +163,7 @@ func putReport(key string, gz []byte) error {
 	if err != nil {
 		return err
 	}
-	if err := kvPut(key, man); err != nil {
+	if err := kvPutBinaryRev(key, man, rev); err != nil {
 		return err
 	}
 	cleanupReport(key, gen, prevGen)
@@ -240,7 +257,11 @@ func gcReportChildren(key, keepGen, prevGen string) error {
 		return err
 	}
 
-	curGen := currentReportGen(key)
+	// Without the current generation, cleanup can't tell which one is live.
+	curGen, _, err := currentReportGen(key)
+	if err != nil {
+		return err
+	}
 	now := reportNow()
 	seen := make(map[string]bool)
 	var firstErr error
