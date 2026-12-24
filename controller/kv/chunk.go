@@ -42,6 +42,7 @@ const reportOrphanAge = time.Hour
 var (
 	kvPutBinary    = cluster.PutBinary
 	kvPut          = cluster.Put
+	kvPutRev       = cluster.PutRev
 	kvGet          = cluster.Get
 	kvGetRev       = cluster.GetRev
 	kvPutBinaryRev = cluster.PutBinaryRev
@@ -133,12 +134,26 @@ func currentReportGen(key string) (string, uint64, error) {
 // can refer to them. If writing the pointer fails, they are kept, because the
 // write may have succeeded without a response; cleanup removes them later.
 func putReport(key string, gz []byte) error {
+	return putReportGuarded(key, gz, nil)
+}
+
+// putReportGuarded is putReport with guard, when not nil, called right before
+// the value at key is written. If guard fails, nothing is published and the
+// chunks of this attempt are deleted. The revision for the check-and-set is
+// read before guard runs, so a report another writer publishes after that read
+// still makes this write fail.
+func putReportGuarded(key string, gz []byte, guard func() error) error {
 	prevGen, rev, err := currentReportGen(key)
 	if err != nil {
 		return fmt.Errorf("failed to read report pointer: %w", err)
 	}
 
 	if len(gz) < cluster.KVValueSizeMax {
+		if guard != nil {
+			if err := guard(); err != nil {
+				return err
+			}
+		}
 		if err := kvPutBinaryRev(key, gz, rev); err != nil {
 			return err
 		}
@@ -152,6 +167,9 @@ func putReport(key string, gz []byte) error {
 	}
 
 	n, err := writeReportChunks(key, gen, gz)
+	if err == nil && guard != nil {
+		err = guard()
+	}
 	if err != nil {
 		if derr := kvDeleteTree(reportGenPrefix(key, gen)); derr != nil {
 			log.WithError(derr).WithField("key", key).Warn("failed to delete chunks of a failed report write")

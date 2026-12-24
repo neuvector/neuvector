@@ -2,6 +2,7 @@ package scan
 
 import (
 	"errors"
+	"fmt"
 	"testing"
 	"time"
 
@@ -65,6 +66,22 @@ func TestRegistryReportSaveFailureMarksSignatureScanFailed(t *testing.T) {
 	require.NotNil(t, stored)
 	require.Equal(t, api.ScanStatusFailed, stored.SignatureStatus)
 	require.Equal(t, "previous", m.ScanRpts[share.CLUSRegistryImageDataKey("reg", id)].Namespace)
+}
+
+// If another save replaced the summary, it must not be overwritten with Failed.
+func TestRegistryReportSaveSupersededKeepsOtherSummary(t *testing.T) {
+	m, rs, id := setupReportSaveFailure(t)
+	m.PutRegistryReportErr = fmt.Errorf("failed to store scan report: %w", kv.ErrScanReportSuperseded)
+	key := share.CLUSRegistryImageStateKey("reg", id)
+	other := m.ScanSums[key]
+
+	result := &share.ScanResult{
+		Error:              share.ScanErrorCode_ScanErrNone,
+		ScanTypesRequested: &share.ScanTypeMap{Vulnerability: true},
+	}
+	rs.checkAndPutImageResult(newTestScanContext(), id, result, scheduler.TaskActionDone)
+
+	require.Same(t, other, m.ScanSums[key], "another save's summary must not be overwritten")
 }
 
 func TestRepoScanReportSaveFailureKeepsSummaryOut(t *testing.T) {

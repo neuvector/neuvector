@@ -31,13 +31,13 @@ func withMemKV(t *testing.T, sizeMax int) map[string][]byte {
 	var index uint64
 
 	origPutBinary, origPut, origGet := kvPutBinary, kvPut, kvGet
-	origGetRev, origPutBinaryRev := kvGetRev, kvPutBinaryRev
+	origGetRev, origPutBinaryRev, origPutRev := kvGetRev, kvPutBinaryRev, kvPutRev
 	origGetStoreKeys, origDelete, origDeleteTree := kvGetStoreKeys, kvDelete, kvDeleteTree
 	origMax := cluster.KVValueSizeMax
 	origNow := reportNow
 	t.Cleanup(func() {
 		kvPutBinary, kvPut, kvGet = origPutBinary, origPut, origGet
-		kvGetRev, kvPutBinaryRev = origGetRev, origPutBinaryRev
+		kvGetRev, kvPutBinaryRev, kvPutRev = origGetRev, origPutBinaryRev, origPutRev
 		kvGetStoreKeys, kvDelete, kvDeleteTree = origGetStoreKeys, origDelete, origDeleteTree
 		cluster.KVValueSizeMax = origMax
 		reportNow = origNow
@@ -75,6 +75,7 @@ func withMemKV(t *testing.T, sizeMax int) map[string][]byte {
 		}
 		return putFn(key, value)
 	}
+	kvPutRev = kvPutBinaryRev
 	kvGetStoreKeys = func(prefix string) ([]string, error) {
 		keys := []string{}
 		for k := range store {

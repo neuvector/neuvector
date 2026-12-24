@@ -14,6 +14,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/neuvector/neuvector/share"
+	"github.com/neuvector/neuvector/share/cluster"
 	"github.com/neuvector/neuvector/share/utils"
 )
 
@@ -54,14 +55,14 @@ func TestPutSummaryAndReportRetriesTransientFailure(t *testing.T) {
 	store := withMemKV(t, 1<<20)
 	sleeps := recordSleeps(t)
 
-	memPut := kvPut
+	memPutRev := kvPutRev
 	calls := 0
-	kvPut = func(key string, value []byte) error {
+	kvPutRev = func(key string, value []byte, rev uint64) error {
 		calls++
 		if calls == 1 {
 			return errors.New("transient")
 		}
-		return memPut(key, value)
+		return memPutRev(key, value, rev)
 	}
 
 	sum, report := testSummaryAndReport()
@@ -83,7 +84,7 @@ func TestPutSummaryAndReportGivesUpAfterThreeAttempts(t *testing.T) {
 	store[stateKey] = oldSum
 
 	calls := 0
-	kvPut = func(key string, value []byte) error {
+	kvPutRev = func(key string, value []byte, rev uint64) error {
 		calls++
 		return errors.New("down")
 	}
@@ -101,7 +102,7 @@ func TestPutSummaryAndReportWritesSummaryLast(t *testing.T) {
 	withMemKV(t, 1024) // the summary fits; the report below is chunked
 	recordSleeps(t)
 
-	memPutBinary, memPut, memPutRev := kvPutBinary, kvPut, kvPutBinaryRev
+	memPutBinary, memPutBinaryRev, memPutRev := kvPutBinary, kvPutBinaryRev, kvPutRev
 	var order []string
 	kvPutBinary = func(key string, value []byte) error {
 		order = append(order, key)
@@ -109,11 +110,11 @@ func TestPutSummaryAndReportWritesSummaryLast(t *testing.T) {
 	}
 	kvPutBinaryRev = func(key string, value []byte, rev uint64) error {
 		order = append(order, key)
-		return memPutRev(key, value, rev)
+		return memPutBinaryRev(key, value, rev)
 	}
-	kvPut = func(key string, value []byte) error {
+	kvPutRev = func(key string, value []byte, rev uint64) error {
 		order = append(order, key)
-		return memPut(key, value)
+		return memPutRev(key, value, rev)
 	}
 
 	sum, report := testSummaryAndReport()
@@ -152,7 +153,7 @@ func TestPutSummaryAndReportMarksScanningBeforeReport(t *testing.T) {
 
 	dataKey := share.CLUSRegistryImageDataKey(testRegName, testImageID)
 	stateKey := share.CLUSRegistryImageStateKey(testRegName, testImageID)
-	memPut, memPutBinary, memPutBinaryRev := kvPut, kvPutBinary, kvPutBinaryRev
+	memPutRev, memPutBinary, memPutBinaryRev := kvPutRev, kvPutBinary, kvPutBinaryRev
 	var writes []string
 	record := func(key string, value []byte) {
 		switch {
@@ -166,7 +167,10 @@ func TestPutSummaryAndReportMarksScanningBeforeReport(t *testing.T) {
 			}
 		}
 	}
-	kvPut = func(key string, value []byte) error { record(key, value); return memPut(key, value) }
+	kvPutRev = func(key string, value []byte, rev uint64) error {
+		record(key, value)
+		return memPutRev(key, value, rev)
+	}
 	kvPutBinary = func(key string, value []byte) error { record(key, value); return memPutBinary(key, value) }
 	kvPutBinaryRev = func(key string, value []byte, rev uint64) error {
 		record(key, value)
@@ -184,13 +188,108 @@ func TestPutSummaryAndReportMarksScanningBeforeReport(t *testing.T) {
 // failSummaryWrites makes every write of a summary with the given status fail.
 func failSummaryWrites(t *testing.T, stateKey, status string) {
 	t.Helper()
-	memPut := kvPut
-	kvPut = func(key string, value []byte) error {
+	memPutRev := kvPutRev
+	kvPutRev = func(key string, value []byte, rev uint64) error {
 		if key == stateKey && summaryStatus(t, value) == status {
 			return errors.New("down")
 		}
-		return memPut(key, value)
+		return memPutRev(key, value, rev)
 	}
+}
+
+// A save that lost the repo scan lock keeps running. Whatever it writes after
+// another save replaced the summary must not overwrite that summary, and it
+// must not publish its report under it.
+func TestPutSummaryAndReportStopsWhenAnotherSaveReplacesSummary(t *testing.T) {
+	dataKey := share.CLUSRegistryImageDataKey(testRegName, testImageID)
+	stateKey := share.CLUSRegistryImageStateKey(testRegName, testImageID)
+	other := []byte(`{"image_id":"img","status":"scanning","author":"other save"}`)
+
+	cases := []struct {
+		name string
+		// hook makes another save write its summary at some point of this save.
+		hook            func(t *testing.T)
+		wantOldReport   bool
+		wantNoOwnChunks bool
+	}{
+		{
+			name: "while the report chunks are written",
+			hook: func(t *testing.T) {
+				memPutBinary, memPut := kvPutBinary, kvPut
+				done := false
+				kvPutBinary = func(key string, value []byte) error {
+					if !done && strings.HasPrefix(key, dataKey+"/") {
+						done = true
+						require.NoError(t, memPut(stateKey, other))
+					}
+					return memPutBinary(key, value)
+				}
+			},
+			wantOldReport:   true,
+			wantNoOwnChunks: true,
+		},
+		{
+			name: "after the report is published",
+			hook: func(t *testing.T) {
+				memPutBinaryRev, memPut := kvPutBinaryRev, kvPut
+				kvPutBinaryRev = func(key string, value []byte, rev uint64) error {
+					err := memPutBinaryRev(key, value, rev)
+					if key == dataKey && err == nil {
+						require.NoError(t, memPut(stateKey, other))
+					}
+					return err
+				}
+			},
+		},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			store := withMemKV(t, 1024)
+			sleeps := recordSleeps(t)
+			oldReport := fakeGz(10)
+			require.NoError(t, putReport(dataKey, oldReport))
+			c.hook(t)
+
+			sum, report := testSummaryAndReport()
+			largeTestReport(report)
+			err := clusterHelper{}.PutRegistryImageSummaryAndReport(testRegName, testImageID, "", sum, report)
+
+			assert.ErrorIs(t, err, ErrScanReportSuperseded)
+			assert.Equal(t, string(other), string(store[stateKey]), "another save's summary must not be overwritten")
+			assert.Empty(t, *sleeps, "a save whose summary was replaced must not retry")
+			if c.wantOldReport {
+				assert.Equal(t, oldReport, store[dataKey], "the report must not be published under another save's summary")
+			}
+			if c.wantNoOwnChunks {
+				assert.Equal(t, []string{dataKey, stateKey}, storeKeys(store), "chunks no pointer refers to must be deleted")
+			}
+		})
+	}
+}
+
+// cluster.PutRev retries a put whose response was lost; the retry then fails the
+// check-and-set although the first put committed. The marker is ours, so the
+// save goes on.
+func TestPutSummaryAndReportMarkerWithLostResponse(t *testing.T) {
+	store := withMemKV(t, 1<<20)
+	sleeps := recordSleeps(t)
+	stateKey := share.CLUSRegistryImageStateKey(testRegName, testImageID)
+
+	memPutRev := kvPutRev
+	lost := false
+	kvPutRev = func(key string, value []byte, rev uint64) error {
+		if key == stateKey && !lost {
+			lost = true
+			require.NoError(t, memPutRev(key, value, rev))
+			return cluster.ErrPutCAS
+		}
+		return memPutRev(key, value, rev)
+	}
+
+	sum, report := testSummaryAndReport()
+	require.NoError(t, clusterHelper{}.PutRegistryImageSummaryAndReport(testRegName, testImageID, "", sum, report))
+	assert.Equal(t, "finished", summaryStatus(t, store[stateKey]))
+	assert.Empty(t, *sleeps)
 }
 
 func TestPutSummaryAndReportFailures(t *testing.T) {

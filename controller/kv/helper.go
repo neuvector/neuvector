@@ -2380,19 +2380,74 @@ var reportSaveBackoff = []time.Duration{time.Second, 2 * time.Second}
 // reportSleep is overridden in unit tests.
 var reportSleep = time.Sleep
 
+// ErrScanReportSuperseded is returned when another save changed the image's
+// summary during this one. The other save's summary is left in place, so the
+// caller must not overwrite it, for example with a Failed status.
+var ErrScanReportSuperseded = errors.New("scan summary was changed by another save")
+
+// claimSummary writes the Scanning marker at stateKey with a check-and-set on
+// rev, the summary's revision before the first attempt. On a conflict the
+// summary is still this save's if it holds the marker: an earlier attempt, or a
+// put whose response was lost, wrote it.
+func claimSummary(stateKey string, vMarker []byte, rev uint64) error {
+	err := kvPutRev(stateKey, vMarker, rev)
+	if !errors.Is(err, cluster.ErrPutCAS) {
+		return err
+	}
+	cur, _, err := kvGetRev(stateKey)
+	if err != nil && !errors.Is(err, cluster.ErrKeyNotFound) {
+		return err
+	}
+	if !bytes.Equal(cur, vMarker) {
+		return ErrScanReportSuperseded
+	}
+	return nil
+}
+
+// markerRev returns the summary's revision if it still holds this save's marker.
+func markerRev(stateKey string, vMarker []byte) (uint64, error) {
+	cur, rev, err := kvGetRev(stateKey)
+	if errors.Is(err, cluster.ErrKeyNotFound) {
+		return 0, ErrScanReportSuperseded
+	} else if err != nil {
+		return 0, err
+	}
+	if !bytes.Equal(cur, vMarker) {
+		return 0, ErrScanReportSuperseded
+	}
+	return rev, nil
+}
+
 // putRegistryImageSummaryAndReportOnce marks the summary Scanning, writes the
 // report (chunks, then pointer), and then writes the summary. A reader sees the
 // final summary only after its report is committed. If a step fails, the stored
 // summary is the marker or the previous one, never a Finished summary beside a
 // report it doesn't describe.
-func (m clusterHelper) putRegistryImageSummaryAndReportOnce(dataKey, stateKey string, zbRpt, vMarker, vSum []byte) error {
-	if err := kvPut(stateKey, vMarker); err != nil {
+//
+// A save that lost the repo scan lock keeps running, so every summary write is
+// a check-and-set. The report is published only while the summary still holds
+// this save's marker, and the final summary is written on the marker's
+// revision. If another save changed the summary meanwhile, nothing more is
+// written and ErrScanReportSuperseded is returned.
+func (m clusterHelper) putRegistryImageSummaryAndReportOnce(dataKey, stateKey string, zbRpt, vMarker, vSum []byte, sumRev uint64) error {
+	if err := claimSummary(stateKey, vMarker, sumRev); err != nil {
 		return err
 	}
-	if err := putReport(dataKey, zbRpt); err != nil {
+	var rev uint64
+	guard := func() (err error) {
+		rev, err = markerRev(stateKey, vMarker)
 		return err
 	}
-	return kvPut(stateKey, vSum)
+	if err := putReportGuarded(dataKey, zbRpt, guard); err != nil {
+		return err
+	}
+	if err := kvPutRev(stateKey, vSum, rev); err != nil {
+		if errors.Is(err, cluster.ErrPutCAS) {
+			return ErrScanReportSuperseded
+		}
+		return err
+	}
+	return nil
 }
 
 func (m clusterHelper) PutRegistryImageSummaryAndReport(name, id, fedRole string, sum *share.CLUSRegistryImageSummary, report *share.CLUSScanReport) error {
@@ -2415,14 +2470,23 @@ func (m clusterHelper) PutRegistryImageSummaryAndReport(name, id, fedRole string
 
 	// Each step is a single-key write, with no transaction. A failed attempt can
 	// leave either report in place, but never under a Finished summary, so the
-	// whole sequence is retried.
+	// whole sequence is retried, unless another save replaced the summary.
 	dataKey := share.CLUSRegistryImageDataKey(name, id)
 	stateKey := share.CLUSRegistryImageStateKey(name, id)
+	var sumRev uint64
+	haveRev := false
 	for i := 0; ; i++ {
-		if err = m.putRegistryImageSummaryAndReportOnce(dataKey, stateKey, zbRpt, vMarker, vSum); err == nil {
+		if !haveRev {
+			_, sumRev, err = kvGetRev(stateKey)
+			haveRev = err == nil || errors.Is(err, cluster.ErrKeyNotFound)
+		}
+		if haveRev {
+			err = m.putRegistryImageSummaryAndReportOnce(dataKey, stateKey, zbRpt, vMarker, vSum, sumRev)
+		}
+		if err == nil {
 			break
 		}
-		if i >= len(reportSaveBackoff) {
+		if errors.Is(err, ErrScanReportSuperseded) || i >= len(reportSaveBackoff) {
 			return fmt.Errorf("failed to store scan report: %w", err)
 		}
 		log.WithFields(log.Fields{"key": dataKey, "attempt": i + 1, "error": err}).Warn("failed to store scan report, retrying")

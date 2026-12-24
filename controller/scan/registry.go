@@ -15,6 +15,7 @@ import (
 	"github.com/neuvector/neuvector/controller/access"
 	"github.com/neuvector/neuvector/controller/api"
 	"github.com/neuvector/neuvector/controller/common"
+	"github.com/neuvector/neuvector/controller/kv"
 	"github.com/neuvector/neuvector/controller/scheduler"
 	"github.com/neuvector/neuvector/db"
 	"github.com/neuvector/neuvector/share"
@@ -1065,7 +1066,10 @@ func (rs *Registry) checkAndPutImageResult(sctx *scanContext, id string, result 
 		}
 
 		if vulnResultUpdated || signatureResultUpdated {
-			if err := clusHelper.PutRegistryImageSummaryAndReport(rs.config.Name, id, smd.fedRole, sum, report); err != nil {
+			if err := clusHelper.PutRegistryImageSummaryAndReport(rs.config.Name, id, smd.fedRole, sum, report); errors.Is(err, kv.ErrScanReportSuperseded) {
+				// Another save's summary is in place; it must not be marked Failed.
+				smd.scanLog.WithFields(log.Fields{"err": err}).Warn("PutRegistryImageSummaryAndReport")
+			} else if err != nil {
 				smd.scanLog.WithFields(log.Fields{"err": err}).Error("PutRegistryImageSummaryAndReport")
 				// The new report is not stored, so the scan did not finish. The previous
 				// report, if any, is still in place.
