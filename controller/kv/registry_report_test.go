@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/neuvector/neuvector/controller/api"
 	"github.com/neuvector/neuvector/share"
 	"github.com/neuvector/neuvector/share/cluster"
 	"github.com/neuvector/neuvector/share/utils"
@@ -66,7 +67,7 @@ func TestPutSummaryAndReportRetriesTransientFailure(t *testing.T) {
 	}
 
 	sum, report := testSummaryAndReport()
-	require.NoError(t, clusterHelper{}.PutRegistryImageSummaryAndReport(testRegName, testImageID, "", sum, report))
+	require.NoError(t, clusterHelper{}.PutRegistryImageSummaryAndReport(testRegName, testImageID, "", sum, report, nil))
 
 	var gotSum share.CLUSRegistryImageSummary
 	require.NoError(t, json.Unmarshal(store[share.CLUSRegistryImageStateKey(testRegName, testImageID)], &gotSum))
@@ -90,7 +91,7 @@ func TestPutSummaryAndReportGivesUpAfterThreeAttempts(t *testing.T) {
 	}
 
 	sum, report := testSummaryAndReport()
-	err := clusterHelper{}.PutRegistryImageSummaryAndReport(testRegName, testImageID, "", sum, report)
+	err := clusterHelper{}.PutRegistryImageSummaryAndReport(testRegName, testImageID, "", sum, report, nil)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "failed to store scan report")
 	assert.Equal(t, 3, calls)
@@ -121,7 +122,7 @@ func TestPutSummaryAndReportWritesSummaryLast(t *testing.T) {
 	for i := 0; i < 500; i++ {
 		report.Vuls = append(report.Vuls, &share.ScanVulnerability{Name: fmt.Sprintf("CVE-2026-%05d", i), PackageName: fmt.Sprintf("pkg-%d", i)})
 	}
-	require.NoError(t, clusterHelper{}.PutRegistryImageSummaryAndReport(testRegName, testImageID, "", sum, report))
+	require.NoError(t, clusterHelper{}.PutRegistryImageSummaryAndReport(testRegName, testImageID, "", sum, report, nil))
 
 	dataKey := share.CLUSRegistryImageDataKey(testRegName, testImageID)
 	stateKey := share.CLUSRegistryImageStateKey(testRegName, testImageID)
@@ -179,7 +180,7 @@ func TestPutSummaryAndReportMarksScanningBeforeReport(t *testing.T) {
 
 	sum, report := testSummaryAndReport()
 	largeTestReport(report)
-	require.NoError(t, clusterHelper{}.PutRegistryImageSummaryAndReport(testRegName, testImageID, "", sum, report))
+	require.NoError(t, clusterHelper{}.PutRegistryImageSummaryAndReport(testRegName, testImageID, "", sum, report, nil))
 
 	assert.Equal(t, []string{"summary:scanning", "chunks", "pointer", "summary:finished"}, writes)
 	assert.Equal(t, "finished", sum.Status, "the caller's summary must not be changed")
@@ -252,7 +253,7 @@ func TestPutSummaryAndReportStopsWhenAnotherSaveReplacesSummary(t *testing.T) {
 
 			sum, report := testSummaryAndReport()
 			largeTestReport(report)
-			err := clusterHelper{}.PutRegistryImageSummaryAndReport(testRegName, testImageID, "", sum, report)
+			err := clusterHelper{}.PutRegistryImageSummaryAndReport(testRegName, testImageID, "", sum, report, nil)
 
 			assert.ErrorIs(t, err, ErrScanReportSuperseded)
 			assert.Equal(t, string(other), string(store[stateKey]), "another save's summary must not be overwritten")
@@ -284,7 +285,7 @@ func TestPutSummaryAndReportFinalSummaryWithLostResponse(t *testing.T) {
 	}
 
 	sum, report := testSummaryAndReport()
-	require.NoError(t, clusterHelper{}.PutRegistryImageSummaryAndReport(testRegName, testImageID, "", sum, report))
+	require.NoError(t, clusterHelper{}.PutRegistryImageSummaryAndReport(testRegName, testImageID, "", sum, report, nil))
 	assert.Equal(t, "finished", summaryStatus(t, store[stateKey]))
 	assert.Empty(t, *sleeps)
 }
@@ -309,7 +310,7 @@ func TestPutSummaryAndReportMarkerWithLostResponse(t *testing.T) {
 	}
 
 	sum, report := testSummaryAndReport()
-	require.NoError(t, clusterHelper{}.PutRegistryImageSummaryAndReport(testRegName, testImageID, "", sum, report))
+	require.NoError(t, clusterHelper{}.PutRegistryImageSummaryAndReport(testRegName, testImageID, "", sum, report, nil))
 	assert.Equal(t, "finished", summaryStatus(t, store[stateKey]))
 	assert.Empty(t, *sleeps)
 }
@@ -356,7 +357,7 @@ func TestPutSummaryAndReportFailures(t *testing.T) {
 			c.fail(t)
 
 			sum, report := testSummaryAndReport()
-			require.Error(t, clusterHelper{}.PutRegistryImageSummaryAndReport(testRegName, testImageID, "", sum, report))
+			require.Error(t, clusterHelper{}.PutRegistryImageSummaryAndReport(testRegName, testImageID, "", sum, report, nil))
 
 			assert.Equal(t, c.wantStatus, summaryStatus(t, store[stateKey]))
 			if c.wantOldRept {
@@ -516,7 +517,7 @@ func TestReportSaveFaultsNeverLeaveFinishedBesideAnotherReport(t *testing.T) {
 					store := withMemKV(t, 1024)
 					recordSleeps(t)
 					oldSum, oldReport := taggedPair("old", large)
-					require.NoError(t, clusterHelper{}.PutRegistryImageSummaryAndReport(testRegName, testImageID, "", oldSum, oldReport))
+					require.NoError(t, clusterHelper{}.PutRegistryImageSummaryAndReport(testRegName, testImageID, "", oldSum, oldReport, nil))
 
 					n := interceptWrites(currentWriters(), func(n int) (error, bool) {
 						if f.hit(n, k) {
@@ -525,7 +526,7 @@ func TestReportSaveFaultsNeverLeaveFinishedBesideAnotherReport(t *testing.T) {
 						return nil, false
 					})
 					sum, report := taggedPair("new", large)
-					_ = clusterHelper{}.PutRegistryImageSummaryAndReport(testRegName, testImageID, "", sum, report)
+					_ = clusterHelper{}.PutRegistryImageSummaryAndReport(testRegName, testImageID, "", sum, report, nil)
 					writes = *n
 
 					requireFinishedBesideOwnReport(t, store)
@@ -550,7 +551,7 @@ func TestReportSaveInterleavedWithLockHolder(t *testing.T) {
 					store := withMemKV(t, 1024)
 					recordSleeps(t)
 					oldSum, oldReport := taggedPair("old", large)
-					require.NoError(t, clusterHelper{}.PutRegistryImageSummaryAndReport(testRegName, testImageID, "", oldSum, oldReport))
+					require.NoError(t, clusterHelper{}.PutRegistryImageSummaryAndReport(testRegName, testImageID, "", oldSum, oldReport, nil))
 
 					mem := currentWriters()
 					var holderErr error
@@ -560,7 +561,7 @@ func TestReportSaveInterleavedWithLockHolder(t *testing.T) {
 						hooked := currentWriters()
 						mem.install()
 						sum, report := taggedPair("holder", large)
-						holderErr = clusterHelper{}.PutRegistryImageSummaryAndReport(testRegName, testImageID, "", sum, report)
+						holderErr = clusterHelper{}.PutRegistryImageSummaryAndReport(testRegName, testImageID, "", sum, report, nil)
 						hooked.install()
 					}
 					// Run the lock holder's whole save before (or after) the k-th write of the paused save.
@@ -594,7 +595,9 @@ func TestReportSaveInterleavedWithLockHolder(t *testing.T) {
 					}
 
 					sum, report := taggedPair("paused", large)
-					pausedErr := clusterHelper{}.PutRegistryImageSummaryAndReport(testRegName, testImageID, "", sum, report)
+					failed := *sum
+					failed.Status = api.ScanStatusFailed
+					pausedErr := clusterHelper{}.PutRegistryImageSummaryAndReport(testRegName, testImageID, "", sum, report, &failed)
 					writes = *n
 					if !holderRan {
 						return
@@ -605,11 +608,102 @@ func TestReportSaveInterleavedWithLockHolder(t *testing.T) {
 						assert.ErrorIs(t, pausedErr, ErrScanReportSuperseded)
 					}
 					requireFinishedBesideOwnReport(t, store)
+					var got share.CLUSRegistryImageSummary
+					require.NoError(t, json.Unmarshal(store[share.CLUSRegistryImageStateKey(testRegName, testImageID)], &got))
+					assert.Equal(t, "holder", got.Author, "the lock holder's summary must be kept")
+					assert.Equal(t, "finished", got.Status)
 				})
 				if k >= writes {
 					break
 				}
 			}
 		}
+	}
+}
+
+// A save that fails marks the image Failed, but only while the summary is still
+// its own: it holds this save's marker, or it hasn't changed since the save
+// began. A summary another save wrote in the meantime is left in place.
+func TestPutSummaryAndReportFailedWriteIsFenced(t *testing.T) {
+	dataKey := share.CLUSRegistryImageDataKey(testRegName, testImageID)
+	stateKey := share.CLUSRegistryImageStateKey(testRegName, testImageID)
+	other := `{"image_id":"img","status":"finished","author":"other save"}`
+
+	cases := []struct {
+		name string
+		// fail makes the save fail; set gets the in-memory KV writers.
+		fail func(t *testing.T, mem kvWriters)
+		want string // stored summary: "failed", or the other save's
+	}{
+		{
+			name: "after the marker",
+			fail: func(t *testing.T, mem kvWriters) {
+				kvPutBinaryRev = func(string, []byte, uint64) error { return errors.New("down") }
+			},
+			want: "failed",
+		},
+		{
+			name: "marker never written",
+			fail: func(t *testing.T, mem kvWriters) { failSummaryWrites(t, stateKey, "scanning") },
+			want: "failed",
+		},
+		{
+			name: "another save wrote after the last attempt",
+			fail: func(t *testing.T, mem kvWriters) {
+				calls := 0
+				kvPutBinaryRev = func(key string, _ []byte, _ uint64) error {
+					if calls++; calls == 3 {
+						require.NoError(t, mem.put(stateKey, []byte(other)))
+					}
+					return errors.New("down")
+				}
+			},
+			want: other,
+		},
+		{
+			name: "another save writes right before the Failed write",
+			fail: func(t *testing.T, mem kvWriters) {
+				kvPutBinaryRev = func(string, []byte, uint64) error { return errors.New("down") }
+				kvPutRev = func(key string, value []byte, rev uint64) error {
+					if key == stateKey && summaryStatus(t, value) == api.ScanStatusFailed {
+						require.NoError(t, mem.put(stateKey, []byte(other)))
+					}
+					return mem.putRev(key, value, rev)
+				}
+			},
+			want: other,
+		},
+		{
+			name: "superseded",
+			fail: func(t *testing.T, mem kvWriters) {
+				kvPutBinaryRev = func(string, []byte, uint64) error {
+					require.NoError(t, mem.put(stateKey, []byte(other)))
+					return errors.New("down")
+				}
+			},
+			want: other,
+		},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			store := withMemKV(t, 1<<20)
+			recordSleeps(t)
+			oldSum, oldReport := taggedPair("old", false)
+			require.NoError(t, clusterHelper{}.PutRegistryImageSummaryAndReport(testRegName, testImageID, "", oldSum, oldReport, nil))
+			oldData := store[dataKey]
+			c.fail(t, currentWriters())
+
+			sum, report := taggedPair("new", false)
+			failed := *sum
+			failed.Status = api.ScanStatusFailed
+			require.Error(t, clusterHelper{}.PutRegistryImageSummaryAndReport(testRegName, testImageID, "", sum, report, &failed))
+
+			if c.want == api.ScanStatusFailed {
+				assert.Equal(t, api.ScanStatusFailed, summaryStatus(t, store[stateKey]))
+			} else {
+				assert.Equal(t, c.want, string(store[stateKey]), "another save's summary must not be overwritten")
+			}
+			assert.Equal(t, oldData, store[dataKey], "the report must be untouched")
+		})
 	}
 }

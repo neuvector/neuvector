@@ -191,7 +191,7 @@ type ClusterHelper interface {
 	GetRegistryState(name string) *share.CLUSRegistryState
 	PutRegistryImageSummary(name, id string, sum *share.CLUSRegistryImageSummary) error
 	GetRegistryImageSummary(name, id string) *share.CLUSRegistryImageSummary
-	PutRegistryImageSummaryAndReport(name, id, fedRole string, sum *share.CLUSRegistryImageSummary, report *share.CLUSScanReport) error
+	PutRegistryImageSummaryAndReport(name, id, fedRole string, sum *share.CLUSRegistryImageSummary, report *share.CLUSScanReport, failed *share.CLUSRegistryImageSummary) error
 	DeleteRegistryImageSummaryAndReport(name, id, fedRole string) error
 	UpdateFedScanDataRevisions(regOp, scanDataOp, regName, id string) error
 	GetFedScanRevisions() (share.CLUSFedScanRevisions, uint64, error)
@@ -2459,7 +2459,35 @@ func (m clusterHelper) putRegistryImageSummaryAndReportOnce(dataKey, stateKey st
 	return nil
 }
 
-func (m clusterHelper) PutRegistryImageSummaryAndReport(name, id, fedRole string, sum *share.CLUSRegistryImageSummary, report *share.CLUSScanReport) error {
+// putFailedSummary marks a failed save's image with the failed summary, so it
+// doesn't stay Finished beside a report it may not describe. The summary is
+// written only while it is still this save's: it holds the save's marker, or it
+// is unchanged since the save began (sumRev). The write is a check-and-set on
+// that revision, so a summary another save writes meanwhile is kept.
+func putFailedSummary(stateKey string, failed *share.CLUSRegistryImageSummary, vMarker []byte, sumRev uint64) {
+	vFailed, err := json.Marshal(failed)
+	if err != nil {
+		log.WithError(err).Warn("failed to encode failed scan summary")
+		return
+	}
+	cur, rev, err := kvGetRev(stateKey)
+	if err != nil && !errors.Is(err, cluster.ErrKeyNotFound) {
+		log.WithFields(log.Fields{"key": stateKey, "error": err}).Error("failed to read scan summary")
+		return
+	}
+	if !bytes.Equal(cur, vMarker) && rev != sumRev {
+		log.WithField("key", stateKey).Info("scan summary was changed by another save; not marking it failed")
+		return
+	}
+	if err := kvPutRev(stateKey, vFailed, rev); err != nil {
+		log.WithFields(log.Fields{"key": stateKey, "error": err}).Error("failed to mark scan summary failed")
+	}
+}
+
+// PutRegistryImageSummaryAndReport saves an image's report and summary. If the
+// save fails and failed is not nil, the image is marked with failed instead,
+// unless another save changed its summary meanwhile.
+func (m clusterHelper) PutRegistryImageSummaryAndReport(name, id, fedRole string, sum *share.CLUSRegistryImageSummary, report *share.CLUSScanReport, failed *share.CLUSRegistryImageSummary) error {
 	var buf bytes.Buffer
 	enc := gob.NewEncoder(&buf)
 	if err := enc.Encode(report); err != nil {
@@ -2496,6 +2524,9 @@ func (m clusterHelper) PutRegistryImageSummaryAndReport(name, id, fedRole string
 			break
 		}
 		if errors.Is(err, ErrScanReportSuperseded) || i >= len(reportSaveBackoff) {
+			if failed != nil && haveRev {
+				putFailedSummary(stateKey, failed, vMarker, sumRev)
+			}
 			return fmt.Errorf("failed to store scan report: %w", err)
 		}
 		log.WithFields(log.Fields{"key": dataKey, "attempt": i + 1, "error": err}).Warn("failed to store scan report, retrying")

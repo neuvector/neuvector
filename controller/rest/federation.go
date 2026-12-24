@@ -2961,20 +2961,17 @@ func workFedScanData(cachedScanResultHash map[string]map[string]string, respTo *
 			}
 			if cachedHash, ok := cachedImagesHash[imageID]; !ok || cachedHash != scanResult.Hash {
 				// it's "scan result for a new image in fed registry/repo" or "different scan result for an image in fed registry/repo"
-				if err = clusHelper.PutRegistryImageSummaryAndReport(regName, imageID, api.FedRoleJoint, scanResult.Summary, scanResult.Report); err == nil {
+				// If the save fails, the image must not stay Finished: its report may
+				// not be stored. The KV helper writes the failed summary unless
+				// another save changed the summary meanwhile.
+				failed := *scanResult.Summary
+				failed.Status = api.ScanStatusFailed
+				if err = clusHelper.PutRegistryImageSummaryAndReport(regName, imageID, api.FedRoleJoint, scanResult.Summary, scanResult.Report, &failed); err == nil {
 					cachedImagesHash[imageID] = scanResult.Hash
 					updated += 1
 				} else {
 					log.WithFields(log.Fields{"registry": regName, "image": imageID, "error": err}).Error("Failed to update")
 					failedRegs.Add(regName)
-					if !errors.Is(err, kv.ErrScanReportSuperseded) {
-						// The image must not stay Finished: its report may not be stored.
-						failed := *scanResult.Summary
-						failed.Status = api.ScanStatusFailed
-						if err := clusHelper.PutRegistryImageSummary(regName, imageID, &failed); err != nil {
-							log.WithFields(log.Fields{"registry": regName, "image": imageID, "error": err}).Error("PutRegistryImageSummary")
-						}
-					}
 				}
 			}
 		}

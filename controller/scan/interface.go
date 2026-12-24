@@ -2,7 +2,6 @@ package scan
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"sort"
 	"strings"
@@ -13,7 +12,6 @@ import (
 	"github.com/neuvector/neuvector/controller/access"
 	"github.com/neuvector/neuvector/controller/api"
 	"github.com/neuvector/neuvector/controller/common"
-	"github.com/neuvector/neuvector/controller/kv"
 	nvsysadmission "github.com/neuvector/neuvector/controller/nvk8sapi/nvvalidatewebhookcfg/admission"
 	"github.com/neuvector/neuvector/db"
 	"github.com/neuvector/neuvector/share"
@@ -409,16 +407,13 @@ func (m *scanMethod) StoreRepoScanResult(result *share.ScanResult) error {
 		ScanResult: *result,
 	}
 
-	if err := clusHelper.PutRegistryImageSummaryAndReport(common.RegistryRepoScanName, result.ImageID, smd.fedRole, sum, &report); err != nil {
+	// If the save fails, the image must not stay Finished: its report may not be
+	// stored. The KV helper writes the failed summary unless another save
+	// changed the summary meanwhile.
+	failed := *sum
+	failed.Status = api.ScanStatusFailed
+	if err := clusHelper.PutRegistryImageSummaryAndReport(common.RegistryRepoScanName, result.ImageID, smd.fedRole, sum, &report, &failed); err != nil {
 		smd.scanLog.WithFields(log.Fields{"err": err}).Error()
-		if !errors.Is(err, kv.ErrScanReportSuperseded) {
-			// The image must not stay Finished: its report may not be stored.
-			failed := *sum
-			failed.Status = api.ScanStatusFailed
-			if err := clusHelper.PutRegistryImageSummary(common.RegistryRepoScanName, result.ImageID, &failed); err != nil {
-				smd.scanLog.WithFields(log.Fields{"err": err}).Error("PutRegistryImageSummary")
-			}
-		}
 		return err
 	}
 

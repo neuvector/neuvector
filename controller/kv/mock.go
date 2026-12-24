@@ -682,8 +682,14 @@ func (m *MockCluster) GetAllCustomCheckConfig() map[string]*share.CLUSCustomChec
 	return make(map[string]*share.CLUSCustomCheckGroup)
 }
 
-func (m *MockCluster) PutRegistryImageSummaryAndReport(name, id, fedRole string, sum *share.CLUSRegistryImageSummary, report *share.CLUSScanReport) error {
+func (m *MockCluster) PutRegistryImageSummaryAndReport(name, id, fedRole string, sum *share.CLUSRegistryImageSummary, report *share.CLUSScanReport, failed *share.CLUSRegistryImageSummary) error {
 	if m.PutRegistryReportErr != nil {
+		// Like the KV helper: mark the image failed, unless another save replaced
+		// the summary or the failed summary can't be written either.
+		if failed != nil && !errors.Is(m.PutRegistryReportErr, ErrScanReportSuperseded) && m.PutRegistrySummaryErr == nil {
+			c := *failed
+			m.ScanSums[share.CLUSRegistryImageStateKey(name, id)] = &c
+		}
 		return m.PutRegistryReportErr
 	}
 	m.ScanSums[share.CLUSRegistryImageStateKey(name, id)] = sum

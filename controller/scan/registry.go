@@ -1071,20 +1071,20 @@ func (rs *Registry) checkAndPutImageResult(sctx *scanContext, id string, result 
 		}
 
 		if vulnResultUpdated || signatureResultUpdated {
-			if err := clusHelper.PutRegistryImageSummaryAndReport(rs.config.Name, id, smd.fedRole, sum, report); errors.Is(err, kv.ErrScanReportSuperseded) {
-				// Another save's summary is in place; it must not be marked Failed.
+			// If the save fails, the stored report may be the new or the previous
+			// one, so the image must not stay Finished. The KV helper writes the
+			// failed summary unless another save changed the summary meanwhile.
+			failed := *sum
+			failed.Status = api.ScanStatusFailed
+			if signatureResultUpdated {
+				failed.SignatureStatus = api.ScanStatusFailed
+			}
+			if err := clusHelper.PutRegistryImageSummaryAndReport(rs.config.Name, id, smd.fedRole, sum, report, &failed); errors.Is(err, kv.ErrScanReportSuperseded) {
+				// Another save's summary is in place.
 				smd.scanLog.WithFields(log.Fields{"err": err}).Warn("PutRegistryImageSummaryAndReport")
 			} else if err != nil {
 				smd.scanLog.WithFields(log.Fields{"err": err}).Error("PutRegistryImageSummaryAndReport")
-				// The scan did not finish. The stored report may be the new or the
-				// previous one, so the image must not stay Finished.
-				sum.Status = api.ScanStatusFailed
-				if signatureResultUpdated {
-					sum.SignatureStatus = api.ScanStatusFailed
-				}
-				if err := clusHelper.PutRegistryImageSummary(rs.config.Name, id, sum); err != nil {
-					smd.scanLog.WithFields(log.Fields{"err": err}).Error("PutRegistryImageSummary")
-				}
+				*sum = failed
 			}
 
 			if len(rs.summary) > api.ScanPersistImageMax+scanPersistImageExtra {

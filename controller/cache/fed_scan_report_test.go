@@ -43,7 +43,7 @@ func TestFedScanResultQuotaSkipsUnreadableReports(t *testing.T) {
 		hashes[id] = "h"
 	}
 	require.NoError(t, mockCluster.PutRegistryImageSummaryAndReport(reg, "good", "",
-		&share.CLUSRegistryImageSummary{ImageID: "good", Status: api.ScanStatusFinished}, &share.CLUSScanReport{}))
+		&share.CLUSRegistryImageSummary{ImageID: "good", Status: api.ScanStatusFinished}, &share.CLUSScanReport{}, nil))
 	hashes["good"] = "h"
 
 	origHash := fedScanResultHash

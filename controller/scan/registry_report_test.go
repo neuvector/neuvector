@@ -34,7 +34,7 @@ func setupReportSaveFailure(t *testing.T) (*kv.MockCluster, *Registry, string) {
 	rs.summary[id] = &share.CLUSRegistryImageSummary{ImageID: id, Status: api.ScanStatusScanning}
 
 	previous := &share.CLUSScanReport{ScanResult: share.ScanResult{Namespace: "previous"}}
-	require.NoError(t, mockCluster.PutRegistryImageSummaryAndReport("reg", id, "", &share.CLUSRegistryImageSummary{ImageID: id}, previous))
+	require.NoError(t, mockCluster.PutRegistryImageSummaryAndReport("reg", id, "", &share.CLUSRegistryImageSummary{ImageID: id}, previous, nil))
 	mockCluster.PutRegistryReportErr = errors.New("report too large")
 	return &mockCluster, rs, id
 }
@@ -393,7 +393,7 @@ func TestRegistryResultsHiddenWhenFailedStatusIsNotSaved(t *testing.T) {
 		Images: []share.CLUSImage{{Repo: "repo", Tag: "1"}}}
 	report := &share.CLUSScanReport{ScanResult: share.ScanResult{Vuls: sr1.Vuls, Cmds: sr1.Cmds,
 		Layers: []*share.ScanLayerResult{{Digest: "sha256:1", Vuls: sr1.Vuls}}}}
-	require.NoError(t, m.PutRegistryImageSummaryAndReport(name, id, "", sum, report))
+	require.NoError(t, m.PutRegistryImageSummaryAndReport(name, id, "", sum, report, nil))
 	RegistryImageStateUpdate(name, id, m.GetRegistryImageSummary(name, id), true, vpf)
 	require.Equal(t, servedResult{SummaryCriticals: 2, ReportVuls: 5, LayerVuls: 5, Listed: true, Benches: true, Asset: true},
 		serveResult(t, name, id, vpf))
@@ -430,7 +430,7 @@ func TestHiddenResultKeepsSharedImageResults(t *testing.T) {
 	RegistryImageStateUpdate(common.RegistryRepoScanName, id, m.GetRegistryImageSummary(common.RegistryRepoScanName, id), true, vpf)
 	sum := &share.CLUSRegistryImageSummary{ImageID: id, Status: api.ScanStatusFinished, ScannedAt: time.Now(),
 		Images: []share.CLUSImage{{Repo: "repo", Tag: "1"}}}
-	require.NoError(t, m.PutRegistryImageSummaryAndReport(name, id, "", sum, &share.CLUSScanReport{ScanResult: result}))
+	require.NoError(t, m.PutRegistryImageSummaryAndReport(name, id, "", sum, &share.CLUSScanReport{ScanResult: result}, nil))
 	RegistryImageStateUpdate(name, id, m.GetRegistryImageSummary(name, id), true, vpf)
 
 	// "reg" starts rescanning the image.
