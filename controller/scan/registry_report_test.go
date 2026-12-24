@@ -313,3 +313,81 @@ func TestRepoScanStoreKeepsNewerCachedSummary(t *testing.T) {
 	require.NoError(t, smd.StoreRepoScanResult(&result))
 	require.Same(t, newer, repoScanRegistry.summary[sr1.ImageID], "an older completion must not replace a newer cached summary")
 }
+
+// A submission whose save fails hides the image's results until the same tag is
+// submitted again and saved.
+func TestRepoScanFailedSubmissionThenResubmitted(t *testing.T) {
+	m := setupRepoScanStore(t)
+	setupAssetDB(t)
+	vpf := testVPF()
+	name, id := common.RegistryRepoScanName, sr1.ImageID
+	key := share.CLUSRegistryImageStateKey(name, id)
+	visible := servedResult{SummaryCriticals: 2, ReportVuls: 5, LayerVuls: 5, Listed: true, Benches: true, Asset: true}
+	// applyStored applies the stored summary, as the watcher does.
+	applyStored := func() {
+		stored := *m.ScanSums[key]
+		RegistryImageStateUpdate(name, id, &stored, true, vpf)
+	}
+
+	first := sr1
+	first.Layers = []*share.ScanLayerResult{{Digest: "sha256:1", Vuls: sr1.Vuls}}
+	require.NoError(t, smd.StoreRepoScanResult(&first))
+	applyStored()
+	require.Equal(t, visible, serveResult(t, name, id, vpf))
+
+	// The same image under another tag fails to save.
+	second := first
+	second.Tag = "latest"
+	m.PutRegistryReportErr = errors.New("down")
+	require.Error(t, smd.StoreRepoScanResult(&second))
+	applyStored()
+	require.Equal(t, api.ScanStatusFailed, m.ScanSums[key].Status)
+	require.Equal(t, servedResult{}, serveResult(t, name, id, vpf))
+
+	// Submitting that tag again saves it.
+	m.PutRegistryReportErr = nil
+	require.NoError(t, smd.StoreRepoScanResult(&second))
+	applyStored()
+	require.Equal(t, api.ScanStatusFinished, m.ScanSums[key].Status)
+	require.Equal(t, []share.CLUSImage{{Repo: sr1.Repository, Tag: sr1.Tag}, {Repo: sr1.Repository, Tag: "latest"}}, m.ScanSums[key].Images)
+	require.Equal(t, visible, serveResult(t, name, id, vpf))
+}
+
+// If neither the report nor the Failed status can be saved, the registry
+// scanner still stops serving the previous results.
+func TestRegistryResultsHiddenWhenFailedStatusIsNotSaved(t *testing.T) {
+	preTest()
+	t.Cleanup(postTest)
+	var m kv.MockCluster
+	m.Init([]*share.CLUSPolicyRule{}, []*share.CLUSGroup{})
+	clusHelper = &m
+	smd.mutexLog = log.New()
+	setupAssetDB(t)
+	vpf := testVPF()
+
+	const name, id = "reg", "img1"
+	rs := newRegistry(&share.CLUSRegistryConfig{Name: name, Type: share.RegistryTypeDocker})
+	regMap[name] = rs
+	t.Cleanup(func() { delete(regMap, name) })
+
+	sum := &share.CLUSRegistryImageSummary{ImageID: id, Status: api.ScanStatusFinished, ScannedAt: time.Now(),
+		Images: []share.CLUSImage{{Repo: "repo", Tag: "1"}}}
+	report := &share.CLUSScanReport{ScanResult: share.ScanResult{Vuls: sr1.Vuls, Cmds: sr1.Cmds,
+		Layers: []*share.ScanLayerResult{{Digest: "sha256:1", Vuls: sr1.Vuls}}}}
+	require.NoError(t, m.PutRegistryImageSummaryAndReport(name, id, "", sum, report))
+	RegistryImageStateUpdate(name, id, m.GetRegistryImageSummary(name, id), true, vpf)
+	require.Equal(t, servedResult{SummaryCriticals: 2, ReportVuls: 5, LayerVuls: 5, Listed: true, Benches: true, Asset: true},
+		serveResult(t, name, id, vpf))
+
+	m.PutRegistryReportErr = errors.New("down")
+	m.PutRegistrySummaryErr = errors.New("down")
+	result := &share.ScanResult{
+		Error:              share.ScanErrorCode_ScanErrNone,
+		ScanTypesRequested: &share.ScanTypeMap{Vulnerability: true},
+		Vuls:               sr1.Vuls,
+	}
+	rs.checkAndPutImageResult(newTestScanContext(), id, result, scheduler.TaskActionDone)
+
+	// The asset row goes when the watcher applies the stored summary.
+	require.Equal(t, servedResult{Asset: true}, serveResult(t, name, id, vpf))
+}

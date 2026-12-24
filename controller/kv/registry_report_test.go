@@ -405,3 +405,189 @@ func TestRollbackRestoredReport(t *testing.T) {
 		assert.NoError(t, err, "keep the report when the summary state can't be read")
 	})
 }
+
+// taggedPair returns a summary and report that both carry tag, so a stored pair
+// shows whether its summary and report come from the same save.
+func taggedPair(tag string, large bool) (*share.CLUSRegistryImageSummary, *share.CLUSScanReport) {
+	sum := &share.CLUSRegistryImageSummary{ImageID: testImageID, Status: "finished", Author: tag}
+	report := &share.CLUSScanReport{Registry: testRegName, Repository: tag}
+	if large {
+		largeTestReport(report)
+	}
+	return sum, report
+}
+
+// requireFinishedBesideOwnReport checks that a stored Finished summary sits
+// beside the report of the same save.
+func requireFinishedBesideOwnReport(t *testing.T, store map[string][]byte) {
+	t.Helper()
+	var sum share.CLUSRegistryImageSummary
+	require.NoError(t, json.Unmarshal(store[share.CLUSRegistryImageStateKey(testRegName, testImageID)], &sum))
+	if sum.Status != "finished" {
+		return
+	}
+	report := decodeStoredReport(t, share.CLUSRegistryImageDataKey(testRegName, testImageID))
+	require.Equal(t, sum.Author, report.Repository, "a Finished summary must sit beside its own report")
+}
+
+// kvWriters are the KV writes a save makes, so tests can intercept all of them.
+type kvWriters struct {
+	put, putBinary       func(string, []byte) error
+	putRev, putBinaryRev func(string, []byte, uint64) error
+}
+
+func currentWriters() kvWriters {
+	return kvWriters{put: kvPut, putBinary: kvPutBinary, putRev: kvPutRev, putBinaryRev: kvPutBinaryRev}
+}
+
+func (w kvWriters) install() {
+	kvPut, kvPutBinary, kvPutRev, kvPutBinaryRev = w.put, w.putBinary, w.putRev, w.putBinaryRev
+}
+
+// interceptWrites installs writers that call before(n) ahead of the n-th write
+// (0-based). before returns the error to report instead of writing, and
+// whether the write still commits (a lost response).
+func interceptWrites(mem kvWriters, before func(n int) (err error, commit bool)) *int {
+	n := 0
+	call := func(write func() error) error {
+		err, commit := before(n)
+		n++
+		if err == nil {
+			return write()
+		}
+		if commit {
+			_ = write()
+		}
+		return err
+	}
+	kvWriters{
+		put:       func(k string, v []byte) error { return call(func() error { return mem.put(k, v) }) },
+		putBinary: func(k string, v []byte) error { return call(func() error { return mem.putBinary(k, v) }) },
+		putRev:    func(k string, v []byte, r uint64) error { return call(func() error { return mem.putRev(k, v, r) }) },
+		putBinaryRev: func(k string, v []byte, r uint64) error {
+			return call(func() error { return mem.putBinaryRev(k, v, r) })
+		},
+	}.install()
+	return &n
+}
+
+// A save can fail at any write, once or for good, or lose the response of a
+// write that committed. None of these may leave a Finished summary beside a
+// report it doesn't describe.
+func TestReportSaveFaultsNeverLeaveFinishedBesideAnotherReport(t *testing.T) {
+	type fault struct {
+		name  string
+		hit   func(n, k int) bool
+		err   error
+		lands bool
+	}
+	faults := []fault{
+		{name: "fails once", hit: func(n, k int) bool { return n == k }, err: errors.New("down")},
+		{name: "fails from then on", hit: func(n, k int) bool { return n >= k }, err: errors.New("down")},
+		{name: "response lost", hit: func(n, k int) bool { return n == k }, err: cluster.ErrPutCAS, lands: true},
+	}
+	for _, large := range []bool{false, true} {
+		for _, f := range faults {
+			for k := 0; ; k++ {
+				writes := 0
+				t.Run(fmt.Sprintf("large=%v/%s/write %d", large, f.name, k), func(t *testing.T) {
+					store := withMemKV(t, 1024)
+					recordSleeps(t)
+					oldSum, oldReport := taggedPair("old", large)
+					require.NoError(t, clusterHelper{}.PutRegistryImageSummaryAndReport(testRegName, testImageID, "", oldSum, oldReport))
+
+					n := interceptWrites(currentWriters(), func(n int) (error, bool) {
+						if f.hit(n, k) {
+							return f.err, f.lands
+						}
+						return nil, false
+					})
+					sum, report := taggedPair("new", large)
+					_ = clusterHelper{}.PutRegistryImageSummaryAndReport(testRegName, testImageID, "", sum, report)
+					writes = *n
+
+					requireFinishedBesideOwnReport(t, store)
+				})
+				if k >= writes {
+					break
+				}
+			}
+		}
+	}
+}
+
+// A save that lost the repo scan lock can pause at any point while the save
+// that took the lock runs to the end. The lock holder's save must succeed, and
+// no Finished summary may be left beside the other save's report.
+func TestReportSaveInterleavedWithLockHolder(t *testing.T) {
+	for _, large := range []bool{false, true} {
+		for _, after := range []bool{false, true} {
+			for k := 0; ; k++ {
+				writes := 0
+				t.Run(fmt.Sprintf("large=%v/after=%v/write %d", large, after, k), func(t *testing.T) {
+					store := withMemKV(t, 1024)
+					recordSleeps(t)
+					oldSum, oldReport := taggedPair("old", large)
+					require.NoError(t, clusterHelper{}.PutRegistryImageSummaryAndReport(testRegName, testImageID, "", oldSum, oldReport))
+
+					mem := currentWriters()
+					var holderErr error
+					holderRan := false
+					runHolder := func() {
+						holderRan = true
+						hooked := currentWriters()
+						mem.install()
+						sum, report := taggedPair("holder", large)
+						holderErr = clusterHelper{}.PutRegistryImageSummaryAndReport(testRegName, testImageID, "", sum, report)
+						hooked.install()
+					}
+					// Run the lock holder's whole save before (or after) the k-th write of the paused save.
+					n := interceptWrites(mem, func(n int) (error, bool) {
+						if n == k && !after {
+							runHolder()
+						}
+						return nil, false
+					})
+					if after {
+						inner := currentWriters()
+						count := 0
+						wrap := func(write func() error) error {
+							err := write()
+							if count == k {
+								runHolder()
+							}
+							count++
+							return err
+						}
+						kvWriters{
+							put:       func(key string, v []byte) error { return wrap(func() error { return inner.put(key, v) }) },
+							putBinary: func(key string, v []byte) error { return wrap(func() error { return inner.putBinary(key, v) }) },
+							putRev: func(key string, v []byte, r uint64) error {
+								return wrap(func() error { return inner.putRev(key, v, r) })
+							},
+							putBinaryRev: func(key string, v []byte, r uint64) error {
+								return wrap(func() error { return inner.putBinaryRev(key, v, r) })
+							},
+						}.install()
+					}
+
+					sum, report := taggedPair("paused", large)
+					pausedErr := clusterHelper{}.PutRegistryImageSummaryAndReport(testRegName, testImageID, "", sum, report)
+					writes = *n
+					if !holderRan {
+						return
+					}
+
+					require.NoError(t, holderErr, "the lock holder's save must succeed")
+					if pausedErr != nil {
+						assert.ErrorIs(t, pausedErr, ErrScanReportSuperseded)
+					}
+					requireFinishedBesideOwnReport(t, store)
+				})
+				if k >= writes {
+					break
+				}
+			}
+		}
+	}
+}
