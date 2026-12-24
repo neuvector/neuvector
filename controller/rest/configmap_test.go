@@ -2,10 +2,12 @@ package rest
 
 import (
 	"testing"
+	"time"
 
 	"github.com/neuvector/neuvector/controller/access"
 	"github.com/neuvector/neuvector/controller/api"
 	"github.com/neuvector/neuvector/controller/cache"
+	"github.com/neuvector/neuvector/controller/common"
 	"github.com/neuvector/neuvector/controller/kv"
 	"github.com/neuvector/neuvector/share"
 	"github.com/stretchr/testify/require"
@@ -1243,6 +1245,108 @@ func TestSystemCfg(t *testing.T) {
 
 	if s == nil {
 		t.Errorf("Failed to get system config\n")
+	}
+
+	postTest()
+}
+
+// A ConfigMap reload re-hashes every password, and HashPassword picks a fresh random salt each
+// time, so the rewritten hash differs although the password is the same. When the password is
+// unchanged, the stored hash and the reset time must be kept: otherwise every controller
+// restart looks like a password change for every ConfigMap user.
+func TestUserCfgAlwaysReloadKeepsUnchangedPassword(t *testing.T) {
+	preTest()
+
+	var skip bool
+	var mockCluster kv.MockCluster
+	mockCluster.Init(nil, nil)
+	clusHelper = &mockCluster
+	accAdmin := access.NewAdminAccessControl()
+	mockCacheInstance := &mockCache{
+		activePwdProfile: share.CLUSDefPwdProfileName,
+		pwdProfiles: map[string]*share.CLUSPwdProfile{
+			share.CLUSDefPwdProfileName: {
+				Name:            share.CLUSDefPwdProfileName,
+				Comment:         share.CLUSDefPwdProfileName,
+				MinLen:          6,
+				MinUpperCount:   0,
+				MinLowerCount:   0,
+				MinDigitCount:   0,
+				MinSpecialCount: 0,
+			},
+		},
+	}
+	cacher = mockCacheInstance
+	cache.MockCacheInit()
+	mockCluster.SetCacheMockCallback(share.CLUSConfigUserRoleStore, cache.MockUserRoleConfigUpdate)
+
+	defProfile := mockCacheInstance.pwdProfiles[share.CLUSDefPwdProfileName]
+	if err := clusHelper.PutPwdProfileRev(defProfile, 0); err != nil {
+		t.Fatalf("PutPwdProfileRev return error:%v\n", err)
+	}
+
+	salted, err := common.HashPassword("password1", nil)
+	if err != nil {
+		t.Fatalf("HashPassword return error:%v\n", err)
+	}
+	resetTime := time.Now().UTC().Add(-time.Hour)
+	existing := &share.CLUSUser{
+		Fullname:     "cfguser",
+		Username:     "cfguser",
+		Role:         "admin",
+		PasswordHash: salted,
+		PwdResetTime: resetTime,
+	}
+	if err := clusHelper.PutUserRev(existing, 0); err != nil {
+		t.Fatalf("PutUserRev return error:%v\n", err)
+	}
+
+	var context configMapHandlerContext
+
+	yaml_data := `users:
+-
+  Fullname: cfguser
+  Locale: en
+  Password: password1
+  Role: admin
+always_reload: true
+`
+	if err := handleusercfg([]byte(yaml_data), false, &skip, &context); err != nil {
+		t.Fatalf("handleusercfg return error:%v\n", err)
+	}
+	if skip {
+		t.Fatal("handleusercfg skipped the reload")
+	}
+
+	got, _, _ := clusHelper.GetUserRev("cfguser", accAdmin)
+	if got == nil {
+		t.Fatal("Failed to get cfguser config")
+	}
+	if got.PasswordHash != salted {
+		t.Error("the reload re-hashed the password although it did not change")
+	}
+	if !got.PwdResetTime.Equal(resetTime) {
+		t.Error("the reload reset the password reset time although the password did not change")
+	}
+
+	// A genuinely changed password is still re-hashed.
+	yaml_data = `users:
+-
+  Fullname: cfguser
+  Locale: en
+  Password: password2
+  Role: admin
+always_reload: true
+`
+	if err := handleusercfg([]byte(yaml_data), false, &skip, &context); err != nil {
+		t.Fatalf("handleusercfg return error:%v\n", err)
+	}
+	got, _, _ = clusHelper.GetUserRev("cfguser", accAdmin)
+	if got == nil {
+		t.Fatal("Failed to get cfguser config")
+	}
+	if got.PasswordHash == salted {
+		t.Error("the reload did not re-hash the changed password")
 	}
 
 	postTest()

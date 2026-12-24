@@ -168,6 +168,10 @@ const (
 	EventNameDEKSeedUnavailable          = "Security.DEK.Seed.Unavailable"
 	EventNameReEncryptWithDEK            = "Security.DEK.Encrypt"
 	EventNameEncryptionSecretSet         = "Security.Encryption.Secret.Set"
+	EventNameAuthUserCreated             = "User.Created"
+	EventNameAuthUserDeleted             = "User.Deleted"
+	EventNameAuthUserRoleChanged         = "User.Role.Changed"
+	EventNameAuthUserPwdChanged          = "User.Password.Changed"
 	EventNameExposureReport              = "Exposure.Report"
 )
 
