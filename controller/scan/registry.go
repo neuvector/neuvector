@@ -1077,8 +1077,8 @@ func (rs *Registry) checkAndPutImageResult(sctx *scanContext, id string, result 
 				smd.scanLog.WithFields(log.Fields{"err": err}).Warn("PutRegistryImageSummaryAndReport")
 			} else if err != nil {
 				smd.scanLog.WithFields(log.Fields{"err": err}).Error("PutRegistryImageSummaryAndReport")
-				// The new report is not stored, so the scan did not finish. The previous
-				// report, if any, is still in place.
+				// The scan did not finish. The stored report may be the new or the
+				// previous one, so the image must not stay Finished.
 				sum.Status = api.ScanStatusFailed
 				if signatureResultUpdated {
 					sum.SignatureStatus = api.ScanStatusFailed

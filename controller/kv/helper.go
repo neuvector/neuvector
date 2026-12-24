@@ -2722,9 +2722,9 @@ func (m clusterHelper) GetScanState(key string) *share.CLUSScanState {
 }
 
 func (m clusterHelper) GetScanReport(key string) *share.CLUSScanReport {
-	// Resolve the report via getReport, which handles the single-value layout, the
-	// generation/manifest layout, and legacy pre-redesign data. Chunks hold raw
-	// gzipped bytes (scan-data keys are not auto-unzipped by m.get).
+	// Resolve the report via getReport, which handles both layouts: a single gzip
+	// value, and a pointer to chunks. Chunks hold raw gzipped bytes (scan-data keys
+	// are not auto-unzipped by m.get).
 	value, err := getReport(key)
 	if err != nil {
 		log.WithError(err).Warn("failed to get scan report")
