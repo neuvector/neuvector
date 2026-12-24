@@ -147,6 +147,40 @@ func TestRepoScanStoreFailsWithoutClusterLock(t *testing.T) {
 	require.Empty(t, m.ScanRpts, "nothing may be written without the repo scan lock")
 }
 
+// A tag whose save didn't finish must be accepted again, without being listed
+// twice. A Finished tag is not saved again.
+func TestRepoScanResubmitSameTag(t *testing.T) {
+	cases := []struct {
+		status   string
+		wantSave bool
+	}{
+		{status: api.ScanStatusFailed, wantSave: true},
+		{status: api.ScanStatusScanning, wantSave: true},
+		{status: api.ScanStatusFinished, wantSave: false},
+	}
+	for _, c := range cases {
+		t.Run(c.status, func(t *testing.T) {
+			m := setupRepoScanStore(t)
+			tag := share.CLUSImage{Repo: sr1.Repository, Tag: sr1.Tag}
+			repoScanRegistry.summary[sr1.ImageID] = &share.CLUSRegistryImageSummary{
+				ImageID: sr1.ImageID, Status: c.status, Images: []share.CLUSImage{tag},
+			}
+
+			result := sr1
+			require.NoError(t, smd.StoreRepoScanResult(&result))
+
+			stored := m.ScanSums[share.CLUSRegistryImageStateKey(common.RegistryRepoScanName, sr1.ImageID)]
+			if !c.wantSave {
+				require.Nil(t, stored, "a Finished tag must not be saved again")
+				return
+			}
+			require.NotNil(t, stored)
+			require.Equal(t, api.ScanStatusFinished, stored.Status)
+			require.Equal(t, []share.CLUSImage{tag}, stored.Images)
+		})
+	}
+}
+
 func TestRepoScanStoreKeepsNewerCachedSummary(t *testing.T) {
 	setupRepoScanStore(t)
 

@@ -330,10 +330,12 @@ func (m *scanMethod) StoreRepoScanResult(result *share.ScanResult) error {
 
 	var imgs []share.CLUSImage
 	var img share.CLUSImage
+	var finished bool
 
 	rs.stateLock()
 	if sum, ok := rs.summary[result.ImageID]; ok {
 		imgs = sum.Images
+		finished = sum.Status == api.ScanStatusFinished
 	} else {
 		imgs = make([]share.CLUSImage, 0)
 	}
@@ -345,14 +347,21 @@ func (m *scanMethod) StoreRepoScanResult(result *share.ScanResult) error {
 		img = share.CLUSImage{Repo: fmt.Sprintf("%s:%s", result.Registry, result.Repository), Tag: result.Tag}
 	}
 
-	// Check if the image already exists
+	// Skip a tag that is already saved. A tag whose save didn't finish is saved
+	// again, without listing it twice.
+	known := false
 	for _, img1 := range imgs {
 		if img == img1 {
-			return nil
+			known = true
+			break
 		}
 	}
-
-	imgs = append(imgs, img)
+	if known && finished {
+		return nil
+	}
+	if !known {
+		imgs = append(imgs, img)
+	}
 
 	sum := &share.CLUSRegistryImageSummary{
 		ImageID:      result.ImageID,
