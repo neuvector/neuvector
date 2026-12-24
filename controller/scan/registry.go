@@ -15,6 +15,7 @@ import (
 	"github.com/neuvector/neuvector/controller/access"
 	"github.com/neuvector/neuvector/controller/api"
 	"github.com/neuvector/neuvector/controller/common"
+	"github.com/neuvector/neuvector/controller/kv"
 	"github.com/neuvector/neuvector/controller/scheduler"
 	"github.com/neuvector/neuvector/db"
 	"github.com/neuvector/neuvector/share"
@@ -33,6 +34,9 @@ const (
 	scanReqSafetyTimeOut = time.Minute * 30 // Should be longer than scanReqTimeout
 
 	scanPersistImageExtra = 32
+
+	// repoScanLockWait covers one report save, including its retries.
+	repoScanLockWait = time.Second * 20
 )
 
 type scanContext struct {
@@ -597,6 +601,11 @@ func RegistryImageStateUpdate(name, id string, sum *share.CLUSRegistryImageSumma
 
 		if c != nil {
 			rs.cache[id] = c
+		} else if resultHidden(sum) {
+			// The stored report may be the previous scan's: stop serving it. The
+			// asset row is kept: it is shared by image ID with other registries,
+			// and the asset views only list images that have a cache entry.
+			delete(rs.cache, id)
 		}
 	} else if sum, ok := rs.summary[id]; ok {
 		for _, image := range sum.Images {
@@ -1029,10 +1038,11 @@ func (rs *Registry) checkAndPutImageResult(sctx *scanContext, id string, result 
 
 		scanReportKey := share.CLUSRegistryImageDataKey(rs.config.Name, id)
 		var previousReport *share.CLUSScanReport
+		var previousErr error
 		if !vulnResultUpdated || !signatureResultUpdated {
 			// we only have partial results, we'll need to fetch the previous scan result
 			// in order to merge the new partial scan results into it
-			previousReport = clusHelper.GetScanReport(scanReportKey)
+			previousReport, previousErr = clusHelper.ReadScanReport(scanReportKey)
 
 			// possible if image has never been vuln scanned
 			if previousReport == nil {
@@ -1061,9 +1071,38 @@ func (rs *Registry) checkAndPutImageResult(sctx *scanContext, id string, result 
 			report.SignatureInfo = previousReport.SignatureInfo
 		}
 
-		if vulnResultUpdated || signatureResultUpdated {
-			if err := clusHelper.PutRegistryImageSummaryAndReport(rs.config.Name, id, smd.fedRole, sum, report); err != nil {
+		// A previous report that can't be read must not be replaced by empty
+		// results: mark what can't be carried over, so it is scanned again.
+		if previousErr != nil {
+			smd.scanLog.WithFields(log.Fields{"err": previousErr}).Error("failed to read the previous scan report")
+			if !vulnResultUpdated {
+				// The vulnerabilities would be lost, so nothing is saved.
+				if result.ScanTypesRequested.Signature {
+					sum.SignatureStatus = api.ScanStatusFailed
+				}
+				if !result.ScanTypesRequested.Vulnerability {
+					sum.Status = api.ScanStatusFailed
+				}
+			} else if sum.SignatureDigest != "" {
+				sum.SignatureStatus = api.ScanStatusFailed
+			}
+		}
+
+		if vulnResultUpdated || (signatureResultUpdated && previousErr == nil) {
+			// If the save fails, the stored report may be the new or the previous
+			// one, so the image must not stay Finished. The KV helper writes the
+			// failed summary unless another save changed the summary meanwhile.
+			failed := *sum
+			failed.Status = api.ScanStatusFailed
+			if signatureResultUpdated {
+				failed.SignatureStatus = api.ScanStatusFailed
+			}
+			if err := clusHelper.PutRegistryImageSummaryAndReport(rs.config.Name, id, smd.fedRole, sum, report, &failed); errors.Is(err, kv.ErrScanReportSuperseded) {
+				// Another save's summary is in place.
+				smd.scanLog.WithFields(log.Fields{"err": err}).Warn("PutRegistryImageSummaryAndReport")
+			} else if err != nil {
 				smd.scanLog.WithFields(log.Fields{"err": err}).Error("PutRegistryImageSummaryAndReport")
+				*sum = failed
 			}
 
 			if len(rs.summary) > api.ScanPersistImageMax+scanPersistImageExtra {

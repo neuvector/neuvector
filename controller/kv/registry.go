@@ -2,6 +2,7 @@ package kv
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math/rand"
 	"os"
@@ -181,8 +182,10 @@ func restoreToCluster(reg, fedRole string) string {
 		vReport, vErr := os.ReadFile(rptFile)
 		if vErr == nil {
 			// 3-1. must restore scan/data/image/{reg}/{id} key first !
+			// vReport is the on-disk gzipped report; it may exceed Consul's
+			// per-value limit, so restore it via putReport (matches PutRegistryImageSummaryAndReport).
 			vKey := share.CLUSRegistryImageDataKey(reg, sum.ImageID)
-			if err := cluster.PutBinary(vKey, vReport); err != nil {
+			if err := putReport(vKey, vReport); err != nil {
 				log.WithFields(log.Fields{"error": err}).Error("Failed to restore report to cluster")
 			} else {
 				// 3-2. then restore scan/state/image/{reg}/{id} key
@@ -194,9 +197,7 @@ func restoreToCluster(reg, fedRole string) string {
 					continue
 				}
 				if sErr = cluster.Put(sKey, vSummary); sErr != nil {
-					if err := cluster.Delete(vKey); err != nil {
-						log.WithError(err).Warn("failed to delete registry image data key during restore")
-					}
+					rollbackRestoredReport(vKey, sKey)
 					log.WithFields(log.Fields{"error": sErr}).Error("Failed to restore summary to cluster")
 				} else {
 					restored++
@@ -346,5 +347,18 @@ func restoreRegistry(ch chan<- error, importInfo fedRulesRevInfo) {
 		log.Info("Done")
 
 		//ch <- err
+	}
+}
+
+// rollbackRestoredReport deletes a restored report after its summary write
+// failed. The write may have committed without a response, so the report is
+// deleted only when the summary is known to be absent.
+func rollbackRestoredReport(dataKey, stateKey string) {
+	if _, err := kvGet(stateKey); !errors.Is(err, cluster.ErrKeyNotFound) {
+		log.WithFields(log.Fields{"key": stateKey, "error": err}).Warn("summary may be stored, keep the restored report")
+		return
+	}
+	if err := deleteReport(dataKey); err != nil {
+		log.WithError(err).Warn("failed to delete registry image data key during restore")
 	}
 }

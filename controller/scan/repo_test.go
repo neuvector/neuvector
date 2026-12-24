@@ -122,7 +122,7 @@ func TestLocalRepoScan(t *testing.T) {
 
 	// Get summary for adm. ctrl with registry
 	regs := utils.NewSet("https://dockerhub.com")
-	admSum := GetScannedImageSummary(regs, "neuvector/alpine", "2.10.1", nil)
+	admSum := GetScannedImageSummary(regs, "neuvector/alpine", "2.10.1", testVPF())
 	if len(admSum) != 1 {
 		t.Errorf("Incorrect scanned image summary count: %+v", len(admSum))
 	}
@@ -146,7 +146,7 @@ func TestLocalRepoScan(t *testing.T) {
 
 	// Get summary for adm. ctrl with registry, should return new image
 	regs = utils.NewSet("https://dockerhub.com")
-	admSum = GetScannedImageSummary(regs, "neuvector/alpine", "2.10.1", nil)
+	admSum = GetScannedImageSummary(regs, "neuvector/alpine", "2.10.1", testVPF())
 	if len(admSum) != 1 {
 		t.Errorf("Incorrect scanned image summary count: %+v", len(admSum))
 	}
@@ -156,7 +156,7 @@ func TestLocalRepoScan(t *testing.T) {
 
 	// Get old image summary by digest
 	regs = utils.NewSet("https://dockerhub.com")
-	admSum = GetScannedImageSummary(regs, "neuvector/alpine", sr1.Digest, nil)
+	admSum = GetScannedImageSummary(regs, "neuvector/alpine", sr1.Digest, testVPF())
 	if len(admSum) != 1 {
 		t.Errorf("Incorrect scanned image summary count: %+v", len(admSum))
 	}
@@ -189,7 +189,7 @@ func TestRemoteRepoScan(t *testing.T) {
 
 	// search image that registry matches
 	regs := utils.NewSet("https://dockerhub.com", "https://docker.io/")
-	admSum := GetScannedImageSummary(regs, "neuvector/alpine", "2.10.1", nil)
+	admSum := GetScannedImageSummary(regs, "neuvector/alpine", "2.10.1", testVPF())
 	if len(admSum) != 1 {
 		t.Errorf("Incorrect scanned image summary count: %+v", len(admSum))
 	}
@@ -199,7 +199,7 @@ func TestRemoteRepoScan(t *testing.T) {
 
 	// search image that registry doesn't match, local image should be found
 	regs = utils.NewSet("https://dockerhub.com")
-	admSum = GetScannedImageSummary(regs, "neuvector/alpine", "2.10.1", nil)
+	admSum = GetScannedImageSummary(regs, "neuvector/alpine", "2.10.1", testVPF())
 	if len(admSum) != 1 {
 		t.Errorf("Incorrect scanned image summary count: %+v", len(admSum))
 	}

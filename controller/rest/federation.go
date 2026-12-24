@@ -2899,7 +2899,9 @@ func workFedRules(fedSettings *api.RESTFedRulesSettings, fedRevs map[string]uint
 
 // only called by managed clusters.
 // cachedScanResultHash is updated & referenced by the following loops in the same polling session
-func workFedScanData(cachedScanResultHash map[string]map[string]string, respTo *api.RESTPollFedScanDataResp) (uint32, uint32, uint32) {
+// failedRegs collects the fed registry/repo with an image that couldn't be written locally
+// An error means that nothing in respTo was applied.
+func workFedScanData(cachedScanResultHash map[string]map[string]string, respTo *api.RESTPollFedScanDataResp, failedRegs utils.Set) (uint32, uint32, uint32, error) {
 
 	var updated uint32
 	var deleted uint32
@@ -2907,7 +2909,7 @@ func workFedScanData(cachedScanResultHash map[string]map[string]string, respTo *
 	var err error
 	var lock cluster.LockInterface
 	if lock, err = lockClusKey(nil, share.CLUSLockFedScanDataKey); err != nil {
-		return updated, deleted, delRegs
+		return updated, deleted, delRegs, err
 	}
 	defer clusHelper.ReleaseLock(lock)
 
@@ -2938,6 +2940,7 @@ func workFedScanData(cachedScanResultHash map[string]map[string]string, respTo *
 						deleted += 1
 					} else {
 						log.WithFields(log.Fields{"registry": regName, "image": imageID, "error": err}).Error("Failed to delete")
+						failedRegs.Add(regName)
 					}
 				}
 			}
@@ -2952,13 +2955,24 @@ func workFedScanData(cachedScanResultHash map[string]map[string]string, respTo *
 			cachedImagesHash = make(map[string]string, len(fedScanResults))
 		}
 		for imageID, scanResult := range fedScanResults {
+			if scanResult == nil || scanResult.Summary == nil || scanResult.Report == nil {
+				// an older master cluster can send a summary without its report
+				log.WithFields(log.Fields{"registry": regName, "image": imageID}).Warn("Skip incomplete scan result")
+				continue
+			}
 			if cachedHash, ok := cachedImagesHash[imageID]; !ok || cachedHash != scanResult.Hash {
 				// it's "scan result for a new image in fed registry/repo" or "different scan result for an image in fed registry/repo"
-				if err = clusHelper.PutRegistryImageSummaryAndReport(regName, imageID, api.FedRoleJoint, scanResult.Summary, scanResult.Report); err == nil {
+				// If the save fails, the image must not stay Finished: its report may
+				// not be stored. The KV helper writes the failed summary unless
+				// another save changed the summary meanwhile.
+				failed := *scanResult.Summary
+				failed.Status = api.ScanStatusFailed
+				if err = clusHelper.PutRegistryImageSummaryAndReport(regName, imageID, api.FedRoleJoint, scanResult.Summary, scanResult.Report, &failed); err == nil {
 					cachedImagesHash[imageID] = scanResult.Hash
 					updated += 1
 				} else {
 					log.WithFields(log.Fields{"registry": regName, "image": imageID, "error": err}).Error("Failed to update")
+					failedRegs.Add(regName)
 				}
 			}
 		}
@@ -2976,7 +2990,32 @@ func workFedScanData(cachedScanResultHash map[string]map[string]string, respTo *
 		delete(cachedScanResultHash, regName)
 	}
 
-	return updated, deleted, delRegs
+	return updated, deleted, delRegs, nil
+}
+
+// fedScanRevsToSave returns the scan data revisions a managed cluster saves after
+// a polling session: the master's, except for a fed registry/repo in failedRegs.
+// That one keeps the revision the managed cluster had (none for a new registry),
+// so the next polling session requests it again.
+func fedScanRevsToSave(cached, master api.RESTFedScanDataRevs, failedRegs utils.Set) share.CLUSFedScanRevisions {
+	revs := share.CLUSFedScanRevisions{
+		RegConfigRev:   cached.RegConfigRev,
+		ScannedRegRevs: make(map[string]uint64, len(master.ScannedRegRevs)),
+		ScannedRepoRev: master.ScannedRepoRev,
+	}
+	for regName, rev := range master.ScannedRegRevs {
+		if failedRegs.Contains(regName) {
+			if rev, ok := cached.ScannedRegRevs[regName]; ok {
+				revs.ScannedRegRevs[regName] = rev
+			}
+		} else {
+			revs.ScannedRegRevs[regName] = rev
+		}
+	}
+	if failedRegs.Contains(common.RegistryFedRepoScanName) {
+		revs.ScannedRepoRev = cached.ScannedRepoRev
+	}
+	return revs
 }
 
 // return true when both maps have same content
@@ -3184,10 +3223,11 @@ func getFedRegScanData(forcePulling bool, fedCfg share.CLUSFedSettings, masterSc
 			var delRegsTemp uint32
 			var throttleTime int64 = 100
 			var interrupt bool
+			failedRegs := utils.NewSet()
 			for throttleTime != 0 && !interrupt {
 				// cachedScanDataRevs.RegConfigRev is updated in each pollFedScanData() if there is fed registry setting change on master cluster
 				// cachedScanResultHash/upToDateRegs are updated in each pollFedScanData()/workFedScanData() as well
-				throttleTime, updatedTemp, deletedTemp, delRegsTemp, interrupt = pollFedScanData(&cachedScanDataRevs.RegConfigRev, cachedScanResultHash, upToDateRegs, fedCfg, 1)
+				throttleTime, updatedTemp, deletedTemp, delRegsTemp, interrupt = pollFedScanData(&cachedScanDataRevs.RegConfigRev, cachedScanResultHash, upToDateRegs, failedRegs, fedCfg, 1)
 				if throttleTime > 0 {
 					time.Sleep(time.Duration(throttleTime) * time.Millisecond)
 				}
@@ -3208,11 +3248,8 @@ func getFedRegScanData(forcePulling bool, fedCfg share.CLUSFedSettings, masterSc
 				// we update ScannedRegRevs/ScannedRepoRev on managed cluster with the values returned from POST(v1/fed/poll_internal) so that the next polling session could get scan result(A)
 				// Otherwise, when there is no more new scan result on master cluster for a long time(ScannedRegRevs/ScannedRepoRev do not increase for a long time),
 				//  it could take managed cluster a long time to get scan result(A)
-				scanRevs := share.CLUSFedScanRevisions{
-					RegConfigRev:   cachedScanDataRevs.RegConfigRev,
-					ScannedRegRevs: masterScanDataRevs.ScannedRegRevs,
-					ScannedRepoRev: masterScanDataRevs.ScannedRepoRev,
-				}
+				// A fed registry/repo with an image that couldn't be written locally keeps its revision.
+				scanRevs := fedScanRevsToSave(cachedScanDataRevs, masterScanDataRevs, failedRegs)
 				if err := clusHelper.PutFedScanRevisions(&scanRevs, nil); err != nil {
 					log.WithFields(log.Fields{"error": err}).Error("PutFedScanRevisions")
 				}
@@ -3229,7 +3266,7 @@ func getFedRegScanData(forcePulling bool, fedCfg share.CLUSFedSettings, masterSc
 //
 //	upToDateRegs is updated as well when a fed registry/repo's scab result becomes up-to-date
 func pollFedScanData(cachedRegConfigRev *uint64, cachedScanResultHash map[string]map[string]string,
-	upToDateRegs utils.Set, fedCfg share.CLUSFedSettings, tryTimes int) (int64, uint32, uint32, uint32, bool) {
+	upToDateRegs, failedRegs utils.Set, fedCfg share.CLUSFedSettings, tryTimes int) (int64, uint32, uint32, uint32, bool) {
 
 	var updated uint32
 	var deleted uint32
@@ -3308,7 +3345,10 @@ func pollFedScanData(cachedRegConfigRev *uint64, cachedScanResultHash map[string
 					for _, regName := range respTo.ScanResultData.UpToDateRegs {
 						upToDateRegs.Add(regName)
 					}
-					updated, deleted, delRegs = workFedScanData(cachedScanResultHash, &respTo)
+					if updated, deleted, delRegs, err = workFedScanData(cachedScanResultHash, &respTo, failedRegs); err != nil {
+						// end this polling session without saving the master's revisions
+						return 0, updated, deleted, delRegs, true
+					}
 					if respTo.HasMoreScanResult {
 						// this is not the last request in this polling session yet
 						throttleTime = respTo.ThrottleTime
