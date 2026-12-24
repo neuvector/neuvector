@@ -1234,7 +1234,7 @@ func monitorDP() {
 				dpConnJamRetry = 0
 			}
 		} else if dpAliveMsgCnt == 0 {
-			// Only a best effort to avoid unecessary keep alive.
+			// Only a best effort to avoid unnecessary keep alive.
 			dpClientLock()
 			dpKeepAlive()
 			dpClientUnlock()

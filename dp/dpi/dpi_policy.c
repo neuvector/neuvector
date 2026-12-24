@@ -517,7 +517,7 @@ int dpi_rule_add(dpi_policy_hdl_t *hdl, dpi_rule_key_t *key_l, dpi_rule_key_t *k
     if (ret < 0) {
         return ret;
     } else if (ret == 0 && exist_desc.id > 0) {
-        // If the exising rule is a check_app rule, it shouldn't override
+        // If the existing rule is a check_app rule, it shouldn't override
         // the new rule
         if (exist_desc.action != DP_POLICY_ACTION_CHECK_APP) {
             return ret;

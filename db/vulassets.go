@@ -98,7 +98,7 @@ func GetVulnerabilityQuery(r *http.Request) (*VulQueryFilter, error) {
 	return q, nil
 }
 
-func (q *VulQueryFilter) GetAssestBasedFilters() map[string]int {
+func (q *VulQueryFilter) GetAssetBasedFilters() map[string]int {
 	stats := make(map[string]int)
 
 	if (q.Filters.MatchType4Ns == "equals" || q.Filters.MatchType4Ns == "contains") && len(q.Filters.SelectedDomains) > 0 {
@@ -388,7 +388,7 @@ func GetSessionMatchedVuls(allowed map[string]utils.Set, sessionToken string, La
 			return nil, nil, err
 		}
 
-		// this fitler (CVE based) is specific to asset view
+		// this filter (CVE based) is specific to asset view
 		if (LastModifiedTime == 0) || vulasset.LastModTS > LastModifiedTime {
 			records[vulasset.Name] = vulasset
 
@@ -451,7 +451,7 @@ func PopulateSessionToFile(sessionToken string, vulAssets []*DbVulAsset) error {
 }
 
 func PopulateSessionVulAssets(sessionToken string, vulAssets []*DbVulAsset, memoryDb bool) error {
-	if err := vaildateQueryID(sessionToken); err != nil {
+	if err := validateQueryID(sessionToken); err != nil {
 		return err
 	}
 	db := dbHandle
@@ -462,9 +462,9 @@ func PopulateSessionVulAssets(sessionToken string, vulAssets []*DbVulAsset, memo
 	return populateSession(db, sessionToken, vulAssets)
 }
 
-func GetVulAssetSessionV2(requesetQuery *VulQueryFilter) (*api.RESTVulnerabilityAssetDataV2, utils.Set, error) {
-	if requesetQuery != nil {
-		if err := vaildateQueryID(requesetQuery.QueryID); err != nil {
+func GetVulAssetSessionV2(requestQuery *VulQueryFilter) (*api.RESTVulnerabilityAssetDataV2, utils.Set, error) {
+	if requestQuery != nil {
+		if err := validateQueryID(requestQuery.QueryID); err != nil {
 			return nil, nil, err
 		}
 	}
@@ -502,10 +502,10 @@ func GetVulAssetSessionV2(requesetQuery *VulQueryFilter) (*api.RESTVulnerability
 		return goqu.And(goqu.Ex{})
 	}
 
-	sessionToken := requesetQuery.QueryID
-	start := requesetQuery.QueryStart
-	row := requesetQuery.QueryCount
-	threadCount := requesetQuery.ThreadCount
+	sessionToken := requestQuery.QueryID
+	start := requestQuery.QueryStart
+	row := requestQuery.QueryCount
+	threadCount := requestQuery.ThreadCount
 
 	sessionTemp, err := formatSessionTempTableName(sessionToken)
 	if err != nil {
@@ -528,12 +528,12 @@ func GetVulAssetSessionV2(requesetQuery *VulQueryFilter) (*api.RESTVulnerability
 	}
 
 	// check if we need to overwrite sort column
-	if requesetQuery.Filters.OrderByColumn != "" && requesetQuery.Filters.OrderByType != "" {
-		queryFilter.Filters.OrderByColumn = requesetQuery.Filters.OrderByColumn
-		queryFilter.Filters.OrderByType = requesetQuery.Filters.OrderByType
+	if requestQuery.Filters.OrderByColumn != "" && requestQuery.Filters.OrderByType != "" {
+		queryFilter.Filters.OrderByColumn = requestQuery.Filters.OrderByColumn
+		queryFilter.Filters.OrderByType = requestQuery.Filters.OrderByType
 	}
 
-	quickFilterExp := buildQuickFilterWhereClause(requesetQuery)
+	quickFilterExp := buildQuickFilterWhereClause(requestQuery)
 
 	dialect := goqu.Dialect("sqlite3")
 	var statement string
@@ -597,7 +597,7 @@ func GetVulAssetSessionV2(requesetQuery *VulQueryFilter) (*api.RESTVulnerability
 		}
 
 		// for vul printout
-		if requesetQuery.Filters.LastModifiedTime > 0 && record.LastModTS < requesetQuery.Filters.LastModifiedTime {
+		if requestQuery.Filters.LastModifiedTime > 0 && record.LastModTS < requestQuery.Filters.LastModifiedTime {
 			continue
 		}
 
@@ -655,7 +655,7 @@ func GetVulAssetSessionV2(requesetQuery *VulQueryFilter) (*api.RESTVulnerability
 		}
 
 		nAssets++
-		batchProessFillVulPackages(pool, &mux, cvePackages, vulsBytes, idnsStr, nil)
+		batchProcessFillVulPackages(pool, &mux, cvePackages, vulsBytes, idnsStr, nil)
 	}
 
 	// Stop the pool and wait for all submitted tasks to complete
@@ -684,7 +684,7 @@ func GetVulAssetSessionV2(requesetQuery *VulQueryFilter) (*api.RESTVulnerability
 	resp.PerfStats = append(resp.PerfStats, fmt.Sprintf("3/4: consolidate packages, took=%v", elapsed))
 
 	// get quick filter count for navigation
-	if requesetQuery.Filters.QuickFilter != "" {
+	if requestQuery.Filters.QuickFilter != "" {
 		sql, _, sqlErr2 := goqu.From(sessionTemp).Select(goqu.COUNT("*").As("count")).Where(quickFilterExp).ToSQL()
 		if sqlErr2 != nil {
 			return nil, nil, sqlErr2
@@ -709,8 +709,8 @@ func GetVulAssetSessionV2(requesetQuery *VulQueryFilter) (*api.RESTVulnerability
 	return resp, allAssets, nil
 }
 
-func CeateSessionVulAssetTable(sessionToken string, memoryDb bool) error {
-	if err := vaildateQueryID(sessionToken); err != nil {
+func CreateSessionVulAssetTable(sessionToken string, memoryDb bool) error {
+	if err := validateQueryID(sessionToken); err != nil {
 		return err
 	}
 
@@ -734,7 +734,7 @@ func CeateSessionVulAssetTable(sessionToken string, memoryDb bool) error {
 				return err
 			}
 
-			log.WithFields(log.Fields{"sessionToken": sessionToken}).Error("CeateSessionVulAssetTable error, missing session table in memdb. Recreate it.")
+			log.WithFields(log.Fields{"sessionToken": sessionToken}).Error("CreateSessionVulAssetTable error, missing session table in memdb. Recreate it.")
 			err := createSessionVulAssetTable(memoryDbHandle, sessionToken)
 			if err != nil {
 				return err
@@ -746,7 +746,7 @@ func CeateSessionVulAssetTable(sessionToken string, memoryDb bool) error {
 }
 
 func CreateSessionAssetTable(sessionToken string, memoryDb bool) error {
-	if err := vaildateQueryID(sessionToken); err != nil {
+	if err := validateQueryID(sessionToken); err != nil {
 		return err
 	}
 	db := dbHandle
@@ -1027,7 +1027,7 @@ func GetTopAssets(allowed map[string]utils.Set, assetType string, topN int) ([]*
 	if assetType == AssetImage || assetType == AssetNode {
 		allowedAssets = allowed[assetType].ToStringSlice()
 	} else {
-		return nil, errors.New("unsupport type")
+		return nil, errors.New("unsupported type")
 	}
 
 	tops := make([]*api.AssetCVECount, 0)
@@ -1081,7 +1081,7 @@ func DeleteAssetByID(assetType string, assetid string) error {
 	return nil
 }
 
-func shouleRetry(err error) bool {
+func shouldRetry(err error) bool {
 	// ref: https://sourcegraph.com/github.com/juicedata/juicefs/-/blob/pkg/meta/sql.go
 	// case "sqlite3":
 	// 	return errors.Is(err, errBusy) || strings.Contains(msg, "database is locked")
@@ -1104,7 +1104,7 @@ func buildAssetFilterWhereClause(queryFilter *api.VulQueryFilterViewModel) exp.E
 	return goqu.Or(exp1, exp2, exp3, exp4)
 }
 
-func batchProessFillVulPackages(pool *pond.WorkerPool, mu *sync.Mutex, cvePackages map[string]map[string]utils.Set, vulsBytes []byte, idnsStr string, cveList *[]string) {
+func batchProcessFillVulPackages(pool *pond.WorkerPool, mu *sync.Mutex, cvePackages map[string]map[string]utils.Set, vulsBytes []byte, idnsStr string, cveList *[]string) {
 	pool.Submit(func() {
 		if err := funcFillVulPackages(mu, cvePackages, vulsBytes, idnsStr, cveList, nil); err != nil {
 			log.WithFields(log.Fields{"error": err}).Error("funcFillVulPackages")

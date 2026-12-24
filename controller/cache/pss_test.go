@@ -75,7 +75,7 @@ func TestAllowsPrivilegedContainers(t *testing.T) {
 
 	testContainer := getValidTestContainer()
 	testContainer.Privileged = true
-	if !allowsPrivelegedContainers(&testContainer) {
+	if !allowsPrivilegedContainers(&testContainer) {
 		t.Error("container with Privileged set to true should violate baseline policy")
 	}
 
@@ -87,7 +87,7 @@ func TestExceedsBaselineCapabilities(t *testing.T) {
 
 	testContainer := getValidTestContainer()
 	testContainer.Capabilities.Add = append(testContainer.Capabilities.Add, "SOME_ILLEGAL_CAPABILITY")
-	if !exceedsBaselineCapabilites(&testContainer) {
+	if !exceedsBaselineCapabilities(&testContainer) {
 		t.Error("container with invalid added capability should violate baseline policy")
 	}
 
@@ -226,12 +226,12 @@ func TestUsesIllegalVolumeTypes_IllegalSet(t *testing.T) {
 	postTest()
 }
 
-func TestAllowsPrivelegeEscalation(t *testing.T) {
+func TestAllowsPrivilegeEscalation(t *testing.T) {
 	preTest()
 
 	testContainer := getValidTestContainer()
 	testContainer.AllowPrivilegeEscalation = true
-	if !allowsPrivelegeEscalation(&testContainer) {
+	if !allowsPrivilegeEscalation(&testContainer) {
 		t.Error("container that allows privilege escalation should violate restricted policy")
 	}
 

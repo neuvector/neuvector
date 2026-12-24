@@ -128,7 +128,7 @@ static int dp_ring_nfq(int fd, struct nfq_handle *nfq_hdl, struct nfq_q_handle *
     }
 #if 0
     //increase queue max length to resist to packets burst
-    //set by user, under container ns the buffersize seems not setable
+    //set by user, under container ns the buffersize seems not settable
     //leave code here
     if (nfq_ctx->blocks > 0) {
         if (nfq_set_queue_maxlen(nfq_q_hdl, nfq_ctx->blocks) < 0)
@@ -197,7 +197,7 @@ int dp_open_nfq_handle(dp_context_t *ctx, int qnum, bool jumboframe, uint blocks
     // set, the default action in this case is to drop packets.
     DEBUG_CTRL("setting flags to fail open\n");
 	if (nfq_set_queue_flags(nfq_q_hdl, NFQA_CFG_F_FAIL_OPEN, NFQA_CFG_F_FAIL_OPEN)) {
-        DEBUG_ERROR(DBG_CTRL, "This kernel version does not allow to set fail oepn.\n");
+        DEBUG_ERROR(DBG_CTRL, "This kernel version does not allow to set fail open.\n");
         //return -1;
 	}
     // NFQA_CFG_F_GSO (requires Linux kernel >= 3.10): the kernel will

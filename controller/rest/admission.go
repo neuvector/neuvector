@@ -375,7 +375,7 @@ func handlerGetAdmissionState(w http.ResponseWriter, r *http.Request, ps httprou
 		state.AdmSvcType = &svcInfo.SvcType
 		/* do not allow admission control webhook's FailurePolicy to be configurable yet
 		if admission.IsNsSelectorSupported() {
-			state.FailurePolicyChangable = true
+			state.FailurePolicyChangeable = true
 		}
 		*/
 		state.AdmClientModeOptions = map[string]string{

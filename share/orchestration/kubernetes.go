@@ -357,8 +357,8 @@ func (d *kubernetes) GetServiceFromPodLabels(namespace, pod, node string, labels
 		return nil
 	}
 
-	if seviceName, ok := labels[container.NeuvectorSetServiceName]; ok && CustomServiceNameEnabled() {
-		return &Service{Domain: namespace, Name: utils.Dns1123NameChg(strings.ToLower(seviceName))}
+	if serviceName, ok := labels[container.NeuvectorSetServiceName]; ok && CustomServiceNameEnabled() {
+		return &Service{Domain: namespace, Name: utils.Dns1123NameChg(strings.ToLower(serviceName))}
 	}
 
 	// pod.name can take format such as, frontend-3823415956-853n5, calico-node-m308t, kube-proxy-8vbrs.

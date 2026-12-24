@@ -440,7 +440,7 @@ type ClusterDriver interface {
 
 	// KV
 	Exist(key string) (bool, error)
-	GetKeys(prefix, separater string) ([]string, error)
+	GetKeys(prefix, separator string) ([]string, error)
 	Get(key string) ([]byte, error)
 	GetRev(key string) ([]byte, uint64, error)
 	GetStoreKeys(store string) ([]string, error)
@@ -482,8 +482,8 @@ func Exist(key string) (bool, error) {
 	return driver.Exist(key)
 }
 
-func GetKeys(prefix, separater string) ([]string, error) {
-	return driver.GetKeys(prefix, separater)
+func GetKeys(prefix, separator string) ([]string, error) {
+	return driver.GetKeys(prefix, separator)
 }
 
 func Get(key string) ([]byte, error) {
@@ -867,7 +867,7 @@ func applyImpl(entries []transactEntry) (bool, error) {
 	if _, err := apply(entries); err != nil {
 		// There is no better way to handle one transaction error
 		// So we simply iterate the entries in this transaction and re-do them like the non-transaction approach.
-		// However, by using transaction, we reduce the driver calls so theoretically we shuld see less error.
+		// However, by using transaction, we reduce the driver calls so theoretically we should see less error.
 		var errFinal error
 		for _, entry := range entries {
 			switch entry.verb {
@@ -1116,7 +1116,7 @@ func FillClusterAddrs(cfg *ClusterConfig, sys *system.SystemTools) error {
 			cfg.joinAddrList = []string{cfg.AdvertiseAddr}
 			return nil
 		} else {
-			// Not NAT. Locate a unique phyical port to bind
+			// Not NAT. Locate a unique physical port to bind
 			if cfg.BindAddr == "" {
 				ifaces := sys.GetGlobalAddrs(true)
 				// Pick the first address to bind

@@ -332,7 +332,7 @@ func handlerProcessProfileConfig(w http.ResponseWriter, r *http.Request, ps http
 		rule_cfg = share.FederalCfg
 	}
 
-	// commom path from UI
+	// common path from UI
 	// Handle delete first so that UI can do a replacement within one call
 	// We handle replace by deleting first then add
 	deleted := make(map[string]*share.CLUSProcessProfileEntry)
@@ -407,7 +407,7 @@ func ValidProcessProfilePath(path string) (string, bool) {
 	// trim blank spaces at front and the end
 	path = strings.TrimSpace(path)
 
-	// specific to current enforecer rules
+	// specific to current enforcer rules
 	// accept rules
 	if len(path) == 0 || path == "*" {
 		return path, true // keep the "" and "*"

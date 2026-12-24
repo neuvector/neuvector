@@ -258,7 +258,7 @@ static void couchbase_parser(dpi_packet_t *p)
         }
         if (opcode == SASL_LIST_MECHS) {
             if (len < 24) return;
-            //this client list mechnism packet should be all 0 in the left
+            //this client list mechanism packet should be all 0 in the left
             for (i=2; i<24; i++) {
                 //except opaque
                 if ((i <12 || i > 15) && ptr[i]) {

@@ -206,7 +206,7 @@ buildx-machine:
 	docker buildx create --name=$(MACHINE) --platform=$(DEFAULT_PLATFORMS)
 
 test-controller-image:
-	# Instead of loading image, target all platforms, effectivelly testing
+	# Instead of loading image, target all platforms, effectively testing
 	# the build for the target architectures.
 	$(MAKE) build-controller-image BUILD_ACTION="--platform=$(TARGET_PLATFORMS)"
 
@@ -223,7 +223,7 @@ push-controller-image: buildx-machine
 	@echo "Pushed $(REPO)/$(IMAGE_PREFIX)controller:$(TAG)"
 
 test-enforcer-image:
-	# Instead of loading image, target all platforms, effectivelly testing
+	# Instead of loading image, target all platforms, effectively testing
 	# the build for the target architectures.
 	$(MAKE) build-enforcer-image BUILD_ACTION="--platform=$(TARGET_PLATFORMS)"
 

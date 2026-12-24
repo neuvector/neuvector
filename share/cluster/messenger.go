@@ -79,7 +79,7 @@ func (msgr *msgrMethod) unicastNotifyReceiver(expect string, value []byte) {
 	if r, ok := msgr.unicastReceiverMap[expect]; ok {
 		if len(r.ch) == 0 {
 			// The receiver channel can only receive one msg
-			// Check the length of the channel to avoid being blocked accidently
+			// Check the length of the channel to avoid being blocked accidentally
 			// This was hit once but not sure why
 			r.ch <- value
 		} else {

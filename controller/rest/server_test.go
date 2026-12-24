@@ -623,7 +623,7 @@ func TestServerConfigNewForFed(t *testing.T) { // for 4.3(+), for a mpped-to-fed
 			compareGroupMappedData("1", sdata.Server.LDAP.GroupMappedRoles, expectedGroupMappedRoles, t)
 		}
 
-		// case: as long as fedAdmin/fedReader mapping(if any) in groups' roles mapping is not changed, admin is allowd to patch a server's group role mapping
+		// case: as long as fedAdmin/fedReader mapping(if any) in groups' roles mapping is not changed, admin is allowed to patch a server's group role mapping
 		new2 := []*share.GroupRoleMapping{
 			{
 				Group:      "dev",
@@ -769,7 +769,7 @@ func TestServerConfigNewForFed(t *testing.T) { // for 4.3(+), for a mpped-to-fed
 			}
 		*/
 
-		// case: as long as fedAdmin/fedReader mapping(if any) in groups' roles mapping/location is not changed, admin is allowd to patch a server's group role mapping
+		// case: as long as fedAdmin/fedReader mapping(if any) in groups' roles mapping/location is not changed, admin is allowed to patch a server's group role mapping
 		new4 = []*share.GroupRoleMapping{
 			expected3[0], // g-fed-11 -> fedReader
 			expected3[1], // g-fed-22 -> fedAdmin

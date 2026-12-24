@@ -39,7 +39,7 @@ import (
 	"github.com/neuvector/neuvector/share/utils"
 )
 
-type RoleRquired int
+type RoleRequired int
 
 type cmdResponse struct {
 	id     string
@@ -54,7 +54,7 @@ type tNvHttpClient struct {
 }
 
 const (
-	_fedAdminRequired RoleRquired = iota
+	_fedAdminRequired RoleRequired = iota
 	_adminRequired
 	_localAdminRequired
 	_readerRequired
@@ -340,7 +340,7 @@ Loop:
 	}
 }
 
-func isFedOpAllowed(expectedFedRole string, roleRequired RoleRquired, w http.ResponseWriter, r *http.Request) (*access.AccessControl, *loginSession) {
+func isFedOpAllowed(expectedFedRole string, roleRequired RoleRequired, w http.ResponseWriter, r *http.Request) (*access.AccessControl, *loginSession) {
 	acc, login := getAccessControl(w, r, "")
 	if acc == nil {
 		return nil, nil
@@ -2688,7 +2688,7 @@ func handlerJointKickedInternal(w http.ResponseWriter, r *http.Request, ps httpr
 		return
 	}
 	userName := fmt.Sprintf("%s (primary cluster)", login.mainSessionUser)
-	if err := cacheFedEvent(share.CLUSEvFedKick, "Dimissed from federation", userName, login.remote, login.id, login.domainRoles); err != nil {
+	if err := cacheFedEvent(share.CLUSEvFedKick, "Dismissed from federation", userName, login.remote, login.id, login.domainRoles); err != nil {
 		log.WithError(err).Warn("failed to cache fed kick event")
 	}
 	evqueue.Flush()

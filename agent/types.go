@@ -23,7 +23,7 @@ type AgentEnvInfo struct {
 	fileProfile          bool
 	customBenchmark      bool
 	netPolicyPuller      int
-	autoProfieCapture    uint64
+	autoProfileCapture   uint64
 	memoryLimit          uint64
 	peakMemoryUsage      uint64
 	snapshotMemStep      uint64

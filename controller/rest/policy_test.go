@@ -933,7 +933,7 @@ func TestFedPolicyRuleInsert(t *testing.T) {
 		}
 		testCases := []TCase{
 			{
-				After: -110001, // inser before
+				After: -110001, // insert before
 				Rules: []*api.RESTPolicyRule{{ID: 100002, From: "fed.gFed1", To: "fed.gFed1", Action: share.PolicyActionAllow, Ports: api.PolicyPortAny, CfgType: api.CfgTypeFederal, Comment: "fed1"}},
 			},
 			{
@@ -941,14 +941,14 @@ func TestFedPolicyRuleInsert(t *testing.T) {
 				Rules: []*api.RESTPolicyRule{{ID: 100003, From: "fed.gFed1", To: "fed.gFed1", Action: share.PolicyActionAllow, Ports: api.PolicyPortAny, CfgType: api.CfgTypeFederal, Comment: "fed1"}},
 			},
 			{
-				After: 0, // inser at the beginning
+				After: 0, // insert at the beginning
 				Rules: []*api.RESTPolicyRule{
 					{From: "fed.gFed1", To: "fed.gFed1", Action: share.PolicyActionAllow, Ports: api.PolicyPortAny, CfgType: api.CfgTypeFederal, Comment: "fed1"},
 					{From: "fed.gFed1", To: "fed.gFed1", Action: share.PolicyActionAllow, Ports: api.PolicyPortAny, CfgType: api.CfgTypeFederal, Comment: "fed2"},
 				},
 			},
 			{
-				After: 100003, // inser after
+				After: 100003, // insert after
 				Rules: []*api.RESTPolicyRule{
 					{From: "fed.gFed1", To: "fed.gFed1", Action: share.PolicyActionAllow, Ports: api.PolicyPortAny, CfgType: api.CfgTypeFederal, Comment: "fed1"},
 					{From: "fed.gFed1", To: "fed.gFed1", Action: share.PolicyActionAllow, Ports: api.PolicyPortAny, CfgType: api.CfgTypeFederal, Comment: "fed2"},
@@ -959,14 +959,14 @@ func TestFedPolicyRuleInsert(t *testing.T) {
 				Rules:    []*api.RESTPolicyRule{{From: "fed.gFed1", To: "fed.gFed1", Action: share.PolicyActionAllow, Ports: api.PolicyPortAny, CfgType: api.CfgTypeFederal, Comment: "fed1"}},
 			},
 			{
-				After: 100003, // inser after
+				After: 100003, // insert after
 				Rules: []*api.RESTPolicyRule{
 					{From: "g1", To: "g1", Action: share.PolicyActionAllow, Ports: api.PolicyPortAny, CfgType: api.CfgTypeUserCreated, Comment: "11"},
 					{From: "g1", To: "g1", Action: share.PolicyActionAllow, Ports: api.PolicyPortAny, CfgType: api.CfgTypeUserCreated, Comment: "12"},
 				},
 			},
 			{
-				After: 0, // inser after
+				After: 0, // insert after
 				Rules: []*api.RESTPolicyRule{{From: "g1", To: "g1", Action: share.PolicyActionAllow, Ports: api.PolicyPortAny, CfgType: api.CfgTypeUserCreated, Comment: "21"}},
 			},
 		}
@@ -1082,57 +1082,57 @@ func TestFedPolicyRuleInsertNegative(t *testing.T) {
 	testCaseScopes := []string{"fed", "fed", "fed", "local", "local", "local", "fed", "local", "local"}
 	testCases := []*TCase{
 		{
-			After: -100, // inser before
+			After: -100, // insert before
 			Rules: []*api.RESTPolicyRule{ // duplicate id
 				{ID: 100001, From: "fed.gFed1", To: "fed.gFed1", Action: share.PolicyActionAllow, Ports: api.PolicyPortAny, CfgType: api.CfgTypeFederal, Comment: "fed1"},
 			},
 		},
 		{
-			After: 100009, // inser after
+			After: 100009, // insert after
 			Rules: []*api.RESTPolicyRule{ // duplicate id
 				{ID: 100001, From: "fed.gFed1", To: "fed.gFed1", Action: share.PolicyActionAllow, Ports: api.PolicyPortAny, CfgType: api.CfgTypeFederal, Comment: "fed1"},
 			},
 		},
 		{
-			After: 100, // inser after
+			After: 100, // insert after
 			Rules: []*api.RESTPolicyRule{ // not same CfgType in slice
 				{ID: 100003, From: "fed.gFed1", To: "fed.gFed1", Action: share.PolicyActionAllow, Ports: api.PolicyPortAny, CfgType: api.CfgTypeFederal, Comment: "fed11"},
 				{ID: 100004, From: "g1", To: "g1", Action: share.PolicyActionAllow, Ports: api.PolicyPortAny, CfgType: api.CfgTypeUserCreated, Comment: "12"},
 			},
 		},
 		{
-			After: 100, // inser after
+			After: 100, // insert after
 			Rules: []*api.RESTPolicyRule{ // not same CfgType in slice
 				{ID: 100003, From: "fed.gFed1", To: "fed.gFed1", Action: share.PolicyActionAllow, Ports: api.PolicyPortAny, CfgType: api.CfgTypeFederal, Comment: "fed11"},
 				{ID: 100004, From: "g1", To: "g1", Action: share.PolicyActionAllow, Ports: api.PolicyPortAny, CfgType: api.CfgTypeUserCreated, Comment: "12"},
 			},
 		},
 		{
-			After: 110001, // inser after
+			After: 110001, // insert after
 			Rules: []*api.RESTPolicyRule{ // FederalCfg policy with UserCreated group
 				{ID: 100003, From: "g1", To: "g1", Action: share.PolicyActionAllow, Ports: api.PolicyPortAny, CfgType: api.CfgTypeFederal, Comment: "11"},
 			},
 		},
 		{
-			After: 100, // inser after
+			After: 100, // insert after
 			Rules: []*api.RESTPolicyRule{ // FederalCfg policy with UserCreated group
 				{ID: 100003, From: "g1", To: "g1", Action: share.PolicyActionAllow, Ports: api.PolicyPortAny, CfgType: api.CfgTypeFederal, Comment: "11"},
 			},
 		},
 		{
-			NilAfter: true, // inser at the end
+			NilAfter: true, // insert at the end
 			Rules: []*api.RESTPolicyRule{ // UserCreated policy with FederalCfg group
 				{ID: 100003, From: "fed.gFed1", To: "fed.gFed1", Action: share.PolicyActionAllow, Ports: api.PolicyPortAny, CfgType: api.CfgTypeUserCreated, Comment: "fed11"},
 			},
 		},
 		{
-			NilAfter: true, // inser at the end
+			NilAfter: true, // insert at the end
 			Rules: []*api.RESTPolicyRule{ // policy id in wrong range
 				{ID: 100013, From: "g1", To: "g1", Action: share.PolicyActionAllow, Ports: api.PolicyPortAny, CfgType: api.CfgTypeUserCreated, Comment: "11"},
 			},
 		},
 		{
-			NilAfter: true, // inser at the end
+			NilAfter: true, // insert at the end
 			Rules: []*api.RESTPolicyRule{ // policy id in wrong range
 				{ID: 110013, From: "g1", To: "g1", Action: share.PolicyActionAllow, Ports: api.PolicyPortAny, CfgType: api.CfgTypeUserCreated, Comment: "11"},
 			},
@@ -3368,7 +3368,7 @@ func TestPolicyRuleNsUserDeleteRule(t *testing.T) {
 			//		100001, 100002, 10, 11, [], 13, 14, 15, ....	// delete 12
 			// ->   100001, 100002, 10, 11, [], 13, 15, 14, .... 	// switch 14 & 15
 			// 		if we stop here, ns user see: 11, 15, 14, ....
-			// Then controller move 15(the frist seenable entry after the empty entry) to the empty entry [] & do the same thing for the following rules
+			// Then controller move 15(the first seenable entry after the empty entry) to the empty entry [] & do the same thing for the following rules
 			// So the whole list becomes:
 			//		100001, 100002, 10, 11, [15], 13, [  ], 14, ....
 			// ->	100001, 100002, 10, 11, [15], 13, [14], [], ....

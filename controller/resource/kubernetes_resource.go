@@ -1303,7 +1303,7 @@ func (d *kubernetes) monitorK8sTokenFile() {
 	}
 	defer watcher.Close()
 
-	// listening OS shutdown singal
+	// listening OS shutdown signal
 	c_sig := make(chan os.Signal, 1)
 	signal.Notify(c_sig, os.Interrupt, syscall.SIGTERM)
 
@@ -1998,7 +1998,7 @@ func (d *kubernetes) SetFlavor(flavor string) error {
 
 // revertCount: how many times the ValidatingWebhookConfiguration resource has been reverted by this controller.
 //
-//	if it's >= 1, do not revert the ValidatingWebhookConfiguration resource just becuase of unknown matchExpressions keys
+//	if it's >= 1, do not revert the ValidatingWebhookConfiguration resource just because of unknown matchExpressions keys
 func IsK8sNvWebhookConfigured(whName, failurePolicy string, wh *K8sAdmRegWebhook, checkNsSelector bool, revertCount *uint32,
 	unexpectedMatchKeys utils.Set) bool {
 
@@ -2531,7 +2531,7 @@ func RetrieveBootstrapPassword() (string, error) {
 	return "", err
 }
 
-// Caller must acquire/lease CLUSStoreSecretKey lock befor/after calling this function
+// Caller must acquire/lease CLUSStoreSecretKey lock before/after calling this function
 func RetrieveStorePassphrases() (common.EncKeys, string, string, error) {
 	var err error
 	var msg string

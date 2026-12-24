@@ -28,17 +28,17 @@ const defaultDockerShimSocket string = "/var/run/dockershim.sock"
 type MsgEventCallback func(e dockerEvent.Message)
 
 type dockerDriver struct {
-	sys             *system.SystemTools
-	endpoint        string
-	endpointHost    string
-	selfID          string
-	evCallback      EventCallback
-	client          *dockerClient.Client
-	sysVerionResult *dockerClient.ServerVersionResult
-	sysInfoResult   *dockerClient.SystemInfoResult
-	rtProcMap       utils.Set
-	pidHost         bool
-	eventCancel     context.CancelFunc
+	sys              *system.SystemTools
+	endpoint         string
+	endpointHost     string
+	selfID           string
+	evCallback       EventCallback
+	client           *dockerClient.Client
+	sysVersionResult *dockerClient.ServerVersionResult
+	sysInfoResult    *dockerClient.SystemInfoResult
+	rtProcMap        utils.Set
+	pidHost          bool
+	eventCancel      context.CancelFunc
 }
 
 func _connect(endpoint string) (*dockerClient.Client, *dockerClient.ServerVersionResult, *dockerClient.SystemInfoResult, error) {
@@ -108,7 +108,7 @@ func dockerConnect(endpoint string, sys *system.SystemTools) (Runtime, error) {
 	}
 
 	driver := dockerDriver{sys: sys, endpoint: endpoint, endpointHost: sockPath, client: client,
-		sysVerionResult: ver, sysInfoResult: info, selfID: id}
+		sysVersionResult: ver, sysInfoResult: info, selfID: id}
 	driver.rtProcMap = utils.NewSet("runc", "docker-runc", "docker", "docker-runc-current",
 		"docker-containerd-shim-current", "containerd-shim-runc-v1", "containerd-shim-runc-v2", "containerd", "containerd-shim")
 	driver.pidHost = IsPidHost()
@@ -139,7 +139,7 @@ func (d *dockerDriver) reConnect() error {
 
 	// update records
 	d.client = client
-	d.sysVerionResult = ver
+	d.sysVersionResult = ver
 	d.sysInfoResult = info
 	return nil
 }
@@ -152,9 +152,9 @@ func (d *dockerDriver) GetHost() (*share.CLUSHost, error) {
 	var host share.CLUSHost
 
 	host.Runtime = d.String()
-	if d.sysVerionResult != nil {
-		host.RuntimeVer = d.sysVerionResult.Version
-		host.RuntimeAPIVer = d.sysVerionResult.APIVersion
+	if d.sysVersionResult != nil {
+		host.RuntimeVer = d.sysVersionResult.Version
+		host.RuntimeAPIVer = d.sysVersionResult.APIVersion
 	}
 
 	// Add Info due to the breaking changes of docker API.
@@ -591,7 +591,7 @@ func (d *dockerDriver) MonitorEvent(cb EventCallback, cpath bool) error {
 
 					sendErr++
 					if sendErr >= 12 {
-						// Notify caller if continously failing for 1 minute
+						// Notify caller if continuously failing for 1 minute
 						d.evCallback(EventSocketError, "", 0)
 						sendErr = 0
 					}
@@ -628,7 +628,7 @@ func (d *dockerDriver) eventHandler(e dockerEvent.Message) {
 		case dockerEvent.ActionStart:
 			d.evCallback(EventContainerStart, e.Actor.ID, 0)
 		case dockerEvent.ActionKill:
-			// To be conservative, ingore only SIGHUP. It is often used to reload config for applications.
+			// To be conservative, ignore only SIGHUP. It is often used to reload config for applications.
 			// For example, nginx -s reload
 			if sig, ok := e.Actor.Attributes["signal"]; ok && sig == "1" {
 				log.WithFields(log.Fields{"signal": sig}).Debug("Ignore event")
@@ -722,7 +722,7 @@ func (d *dockerDriver) getImageRepoTag(imageID, imageName string) (string, []str
 
 	// Then, derived it from the 2nd resort(a partial name)
 	if strings.HasPrefix(imageName, "sha256:") || isSha256String(imageName) {
-		// retrive repoTag
+		// retrieve repoTag
 		image, err := d.client.ImageInspect(context.Background(), imageName)
 		if err == nil {
 			if len(image.RepoTags) > 0 {

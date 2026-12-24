@@ -854,7 +854,7 @@ func decodeCISReport(bench share.BenchType, value []byte, cpf *complianceProfile
 		return nil
 	}
 
-	// add omit empty tag detals
+	// add omit empty tag details
 	rpt := api.RESTBenchReport{
 		RunAtTimeStamp: r.RunAt.Unix(),
 		RunAt:          api.RESTTimeString(r.RunAt),

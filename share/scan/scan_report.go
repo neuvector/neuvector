@@ -61,7 +61,7 @@ const (
 	vulnSeverityCritical
 )
 
-var serverityString2ID = map[string]int8{
+var severityString2ID = map[string]int8{
 	share.VulnSeverityLow:      vulnSeverityLow,
 	share.VulnSeverityMedium:   vulnSeverityMedium,
 	share.VulnSeverityHigh:     vulnSeverityHigh,
@@ -507,9 +507,9 @@ func FillVulTraits(cvedb CVELookup, baseOS string, vts []*VulTrait, showTag stri
 func ExtractVulnerability(cvedb CVELookup, vuls []*share.ScanVulnerability) []*VulTrait {
 	traits := make([]*VulTrait, len(vuls))
 	for i, v := range vuls {
-		s, ok := serverityString2ID[v.Severity]
+		s, ok := severityString2ID[v.Severity]
 		if !ok {
-			s = serverityString2ID[share.VulnSeverityLow]
+			s = severityString2ID[share.VulnSeverityLow]
 		}
 
 		// This can be called when controller starts, when cvedb has not populated yet
@@ -525,7 +525,7 @@ func ExtractVulnerability(cvedb CVELookup, vuls []*share.ScanVulnerability) []*V
 				if t, err := time.Parse(time.RFC3339, vr.PublishedDate); err == nil {
 					publishedTS := t.Unix()
 					if publishedTS != pubTS {
-						// found a same-key entry in scannerDB but with different publishDate value than tne entry in vuls(scanResult).
+						// found a same-key entry in scannerDB but with different publishDate value than the entry in vuls(scanResult).
 						pubTS = publishedTS
 					}
 				}

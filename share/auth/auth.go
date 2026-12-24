@@ -480,7 +480,7 @@ func (a *remoteAuth) OIDCAuth(coidc *share.CLUSServerOIDC, tokenData *api.RESTAu
 		timeout, cancel := context.WithTimeout(ctx, oidcGroupInfoTimeout)
 		defer cancel()
 		if groups, err := oidc.GetAzureGroupInfo(timeout, claims, oauth2.StaticTokenSource(token)); err != nil {
-			log.WithError(err).Debug("oidc: failed to fallback to distrubited group info")
+			log.WithError(err).Debug("oidc: failed to fallback to distributed group info")
 		} else {
 			claims["groups"] = groups
 		}

@@ -181,7 +181,7 @@ func policyConfigUpdate(nType cluster.ClusterNotifyType, key string, value []byt
 					if gc, ok := groupCacheMap[rule.From]; ok {
 						gc.usedByPolicy.Add(rule.ID)
 					} else {
-						// Could happend at startup or joining the cluster, watch could return
+						// Could happen at startup or joining the cluster, watch could return
 						// policy update before group
 						gc = initGroupCache(rule.CfgType, rule.From)
 						gc.usedByPolicy.Add(rule.ID)
@@ -192,7 +192,7 @@ func policyConfigUpdate(nType cluster.ClusterNotifyType, key string, value []byt
 					if gc, ok := groupCacheMap[rule.To]; ok {
 						gc.usedByPolicy.Add(rule.ID)
 					} else {
-						// Could happend at startup or joining the cluster, watch could return
+						// Could happen at startup or joining the cluster, watch could return
 						// policy update before group
 						gc = initGroupCache(rule.CfgType, rule.To)
 						gc.usedByPolicy.Add(rule.ID)
@@ -579,7 +579,7 @@ func fillPortsForWorkloadAddress(wlAddr *share.CLUSWorkloadAddr, ports string, a
 					})
 			}
 
-			// For some app, we may not always reliablely identify them.
+			// For some app, we may not always reliably identify them.
 			// So we utilize the recognized ports. If the app
 			// is not identified on these ports, we handle them the same as
 			// the specified app
@@ -700,7 +700,7 @@ func fillAddrForGroup(name string, ports string, hostID string, apps []uint32, i
 				WlID: m.(string),
 			}
 			//set PolicyMode here to avoid 'Missing policy mode'
-			//errror at the adjustAction().
+			//error at the adjustAction().
 			if wlCache1, ok1 := wlCacheMap[m.(string)]; ok1 {
 				if !wlCache1.workload.HasDatapath {
 					continue
@@ -1390,7 +1390,7 @@ func isWlRelate2Node(wlid string) bool {
 		strings.HasPrefix(wlid, share.CLUSWLFqdnPrefix) ||
 		strings.HasPrefix(wlid, api.LearnedHostPrefix) ||
 		strings.HasPrefix(wlid, api.LearnedWorkloadPrefix) {
-		//specail group not designated to particular node
+		//special group not designated to particular node
 		return false
 	}
 	return true

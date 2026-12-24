@@ -242,7 +242,7 @@ int dpi_meter_packet_inc(uint8_t type, dpi_packet_t *p)
 
         if (unlikely(fire)) {
             if (th_snap.tick - m->last_log >= info->log_timeout && m->log_count > 0) {
-                dpi_ddos_log(info->log_id, m, "Packet rate %u(pps) exceeds the shreshold %u(pps)", m->last_count, info->lower_limit);
+                dpi_ddos_log(info->log_id, m, "Packet rate %u(pps) exceeds the threshold %u(pps)", m->last_count, info->lower_limit);
                 m->last_log = th_snap.tick;
                 m->log_count = 0;
             }
@@ -336,11 +336,11 @@ int dpi_meter_session_inc(dpi_packet_t *p, dpi_session_t *s)
                 if (th_snap.tick - m->last_log >= info->log_timeout && m->log_count > 0) {
                     if (likely(ipv4)) {
                         dpi_ddos_log(info->log_id, m,
-                                     "Session rate %u from "DBG_IPV4_FORMAT" exceeds the shreshold %u",
+                                     "Session rate %u from "DBG_IPV4_FORMAT" exceeds the threshold %u",
                                      m->count, DBG_IPV4_TUPLE(m->peer_ip.ip4), info->lower_limit);
                     } else {
                         dpi_ddos_log(info->log_id, m,
-                                     "Session rate %u from "DBG_IPV6_FORMAT" exceeds the shreshold %u",
+                                     "Session rate %u from "DBG_IPV6_FORMAT" exceeds the threshold %u",
                                      m->count, DBG_IPV6_TUPLE(m->peer_ip.ip6), info->lower_limit);
                     }
 

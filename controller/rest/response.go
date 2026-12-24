@@ -163,7 +163,7 @@ func getServerlessNameList() []string {
 	return names
 }
 
-func getResponeRuleOptions(acc *access.AccessControl) map[string]*api.RESTResponseRuleOptions {
+func getResponseRuleOptions(acc *access.AccessControl) map[string]*api.RESTResponseRuleOptions {
 	if responseRuleOptions == nil {
 		responseRuleOptions = map[string]*api.RESTResponseRuleOptions{
 			share.EventEvent: {
@@ -267,7 +267,7 @@ func handlerResponseRuleOptions(w http.ResponseWriter, r *http.Request, ps httpr
 	}
 
 	var resp api.RESTResponseRuleOptionData
-	resp.Options = getResponeRuleOptions(acc)
+	resp.Options = getResponseRuleOptions(acc)
 
 	// Fill webhook names
 	switch scope {
@@ -303,7 +303,7 @@ func validateResponseRule(r *api.RESTResponseRule, grpMustExist bool, acc *acces
 		return fmt.Errorf("Missing event for response rule")
 	}
 
-	options := getResponeRuleOptions(acc)
+	options := getResponseRuleOptions(acc)
 	if option, ok := options[r.Event]; !ok {
 		return fmt.Errorf("Unsupported event for response rule")
 	} else if len(r.Conditions) > 0 {

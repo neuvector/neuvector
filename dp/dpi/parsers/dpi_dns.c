@@ -72,7 +72,7 @@ typedef struct dns_answer_ {
 #define DNS_TYPE_CERT     37    // Certification record
 #define DNS_TYPE_A6       38    // IPv6 address (deprecates AAAA)
 #define DNS_TYPE_DNAME    39    // Non-terminal DNAME (for IPv6)
-#define DNS_TYPE_SINK     40    // Kitchen sink (experimentatl)
+#define DNS_TYPE_SINK     40    // Kitchen sink (experimental)
 #define DNS_TYPE_OPT      41    // EDNS0 option (meta-RR)
 #define DNS_TYPE_APL      42    // APL. RFC 3123
 #define DNS_TYPE_DSIG     43    // Delegation signature. RFC 3658
@@ -116,7 +116,7 @@ typedef struct dns_hdr_ {
 #if __BYTE_ORDER == __LITTLE_ENDIAN
     uint8_t rd     :1, // recursion desired
             tc     :1, // truncated message
-            aa     :1, // authoritive answer
+            aa     :1, // authoritative answer
             opcode :4, // purpose of message
             qr     :1; // query/response flag
     uint8_t rcode  :4, // response code
@@ -127,7 +127,7 @@ typedef struct dns_hdr_ {
 #else
     uint8_t qr     :1, // query/response flag
             opcode :4, // purpose of message
-            aa     :1, // authoritive answer
+            aa     :1, // authoritative answer
             tc     :1, // truncated message
             rd     :1; // recursion desired
     uint8_t ra     :1, // recursion available
@@ -376,7 +376,7 @@ static int dns_parser(dpi_packet_t *p, uint8_t *ptr, uint32_t len)
     if (!dns->qr && (dns->qd_count == 0 || dns->an_count != 0) &&
             dns->opcode != DNS_OP_NOTIFY &&
             dns->opcode != DNS_OP_UPDATE) {
-        DEBUG_LOG(DBG_PARSER, p, "DNS invalide record count, q=%u a=%u.\n",
+        DEBUG_LOG(DBG_PARSER, p, "DNS invalid record count, q=%u a=%u.\n",
                   ntohs(dns->qd_count), ntohs(dns->an_count));
         return -1;
     }

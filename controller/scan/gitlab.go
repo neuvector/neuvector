@@ -312,7 +312,7 @@ func (r *gitlab) GetRepoList(org, name string, limit int) ([]*share.CLUSImage, e
 	return repos, nil
 }
 
-func (r *gitlab) GetTagList(doamin, repo, tag string) ([]string, error) {
+func (r *gitlab) GetTagList(domain, repo, tag string) ([]string, error) {
 	smd.scanLog.Debug("")
 
 	if rp, ok := r.repoIdMap[repo]; ok {

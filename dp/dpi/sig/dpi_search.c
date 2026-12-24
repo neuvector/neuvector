@@ -605,7 +605,7 @@ static void dpi_arrange_search_buffer (dpi_packet_t *p)
             break;
         case DPI_SIG_CONTEXT_CLASS_PACKET:
             if (dlparea->dlp_ptr != NULL && dlparea->dlp_len == 0) {
-                // set ptr and len in parser to ingore
+                // set ptr and len in parser to ignore
                 //this packet for dlp detection to avoid
                 //false positive
                 break;
@@ -700,7 +700,7 @@ void dpi_set_pkt_decision(dpi_packet_t *p, int action)
     }
 }
 
-static void dpi_sift_matchs (dpi_packet_t *p)
+static void dpi_sift_matches (dpi_packet_t *p)
 {
     //DEBUG_LOG_FUNC_ENTRY(DBG_DETECT,NULL);
 
@@ -915,7 +915,7 @@ bool dpi_process_detector(dpi_packet_t *p)
     dpi_sig_match_sigs(p);
 
     if (p->dlp_results > 0) {
-        dpi_sift_matchs(p);
+        dpi_sift_matches(p);
     }
 
     return true;

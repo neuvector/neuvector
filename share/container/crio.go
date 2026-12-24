@@ -511,7 +511,7 @@ func (d *crioDriver) getContainer(id string, ctx context.Context) (*ContainerMet
 		}
 	}
 
-	// retrive its network/pid namespace from the POD
+	// retrieve its network/pid namespace from the POD
 	if pod.Status == nil || pod.Status.Linux == nil || pod.Status.Linux.Namespaces == nil || pod.Status.Linux.Namespaces.Options == nil {
 		log.Error("Fail to get sandbox linux namespaces")
 	} else {

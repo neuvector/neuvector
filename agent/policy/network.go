@@ -142,7 +142,7 @@ func fqdnInfoPostPolicyCalc(hid string) {
 	if len(fqdnMap) > C.DP_POLICY_FQDN_MAX_ENTRIES {
 		// Todo: trigger event logging
 		log.WithFields(log.Fields{
-			"capcity": C.DP_POLICY_FQDN_MAX_ENTRIES, "used": len(fqdnMap),
+			"capacity": C.DP_POLICY_FQDN_MAX_ENTRIES, "used": len(fqdnMap),
 		}).Error("Domain exceeds capacity")
 	}
 }
@@ -150,7 +150,7 @@ func fqdnInfoPostPolicyCalc(hid string) {
 func getDerivedAppRule(port string, appRule *dp.DPPolicyApp) *dp.DPPolicyApp {
 
 	/*
-	 * for some app, we cannot reliablely identify the app from packet
+	 * for some app, we cannot reliably identify the app from packet
 	 * loose the rule to unknown app as well
 	 */
 	// Now this is done at control - 09/25/2017
@@ -449,7 +449,7 @@ func (e *Engine) createWorkloadRule(from, to *share.CLUSWorkloadAddr, policy *sh
 		if pInfo.HostMode {
 			// for host mode container, we will not check src ip
 			if len(from.NatIP) == 0 {
-				// Supress the log, a host mode container in the exit state can trigger this forever
+				// Suppress the log, a host mode container in the exit state can trigger this forever
 				// log.WithFields(log.Fields{"from": from.WlID}).Debug("Missing ip for host mode container!")
 				return
 			}
@@ -520,7 +520,7 @@ func (e *Engine) createWorkloadRule(from, to *share.CLUSWorkloadAddr, policy *sh
 		if pInfo.HostMode {
 			// for host mode container, we will not check dst ip
 			if len(to.NatIP) == 0 {
-				// Supress the log, a host mode container in the exit state can trigger this forever
+				// Suppress the log, a host mode container in the exit state can trigger this forever
 				// log.WithFields(log.Fields{"to": to.WlID}).Debug("Missing ip for host mode container!")
 				return
 			}
@@ -745,7 +745,7 @@ func fillPortsForWorkloadAddressAg(wlAddr *share.CLUSWorkloadAddr, apps []share.
 					})
 			}
 
-			// For some app, we may not always reliablely identify them.
+			// For some app, we may not always reliably identify them.
 			// So we utilize the recognized ports. If the app
 			// is not identified on these ports, we handle them the same as
 			// the specified app

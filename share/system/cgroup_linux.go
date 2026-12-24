@@ -133,7 +133,7 @@ func (s *SystemTools) GetContainerIDByPID(pid int) (string, bool, error, bool) {
 	return s.getContainerIDByCgroup(filepath.Join(s.procDir, strconv.Itoa(pid)))
 }
 
-// Reture container ID, if it's container in container and error message
+// Return container ID, if it's container in container and error message
 func (s *SystemTools) GetSelfContainerID() (string, bool, error) {
 	id, containerInContainer, err, _ := s.getContainerIDByCgroup("/proc/self")
 	return id, containerInContainer, err
@@ -867,7 +867,7 @@ Examples:
 
 	"overlay /run/containerd/io.containerd.runtime.v2.task/k8s.io/5e14.../rootfs "
 */
-func readUppperLayerPath(file io.ReadSeeker, id string) (string, string, error) {
+func readUpperLayerPath(file io.ReadSeeker, id string) (string, string, error) {
 	var rootfs, upperdir string
 	var found bool
 	scanner := bufio.NewScanner(file)
@@ -910,7 +910,7 @@ func readUppperLayerPath(file io.ReadSeeker, id string) (string, string, error) 
 	return upperdir, rootfs, nil
 }
 
-// btrfs use two idential folders to store container files
+// btrfs use two identical folders to store container files
 // (1) working folder, like <subvol>, which includes the newly added files
 // (2) init folder, like <subvol>-init, which has the original image files
 // It needs extra works to differentiate these two folder.
@@ -993,7 +993,7 @@ func (s *SystemTools) ReadMountedUppperLayerPath(rootPid int, id string) (string
 	}
 	defer file.Close()
 
-	path, rootfs, err := readUppperLayerPath(file, id)
+	path, rootfs, err := readUpperLayerPath(file, id)
 	if err != nil {
 		log.WithFields(log.Fields{"error": err, "pid": rootPid}).Error()
 		return "", "", err
@@ -1039,7 +1039,7 @@ func readAufsContainerLayerPaths(rootPid int, id string) (string, string, error)
 	baseIndex := 2
 	if d, err := os.Open(siPath); err == nil {
 		if files, err := d.Readdir(-1); err == nil {
-			// find the largest index of the barnch (br)
+			// find the largest index of the branch (br)
 			for _, file := range files {
 				name := file.Name()
 				if file.Mode().IsRegular() && !strings.HasPrefix(name, "brid") && strings.HasPrefix(name, "br") {
@@ -1111,7 +1111,7 @@ func (s *SystemTools) RemoveContainerLayerPath(id string) {
 	}
 }
 
-// / Obsolated: the directory names do not correspond to the layer IDs (this has been true since Docker 1.10).
+// / Obsolete: the directory names do not correspond to the layer IDs (this has been true since Docker 1.10).
 // / TODO: discover rootFs
 func (s *SystemTools) LookupAufsContainerLayerPath(pid int, id string) (string, string, error) {
 	var path string

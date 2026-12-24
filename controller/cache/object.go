@@ -422,7 +422,7 @@ func getWorkloadDisplayName(wl *share.CLUSWorkload, parent string) (string, stri
 	return wl.Name, wl.Name
 }
 
-// With cachMutex held
+// With cacheMutex held
 func addrHostAdd(id string, param interface{}) {
 	host := param.(*hostCache).host
 	hostchg := false
@@ -474,7 +474,7 @@ func addrHostAdd(id string, param interface{}) {
 	}
 }
 
-// With cachMutex held
+// With cacheMutex held
 func addrHostDelete(id string, param interface{}) {
 	host := param.(*hostCache).host
 
@@ -540,7 +540,7 @@ func addrOrchHostDelete(ipnets []net.IPNet) {
 	}
 }
 
-// With cachMutex held
+// With cacheMutex held
 func addrDeviceAdd(id string, ifaces map[string][]share.CLUSIPAddr) {
 	var addcnt = 0
 	for _, addrs := range ifaces {
@@ -561,7 +561,7 @@ func addrDeviceAdd(id string, ifaces map[string][]share.CLUSIPAddr) {
 		}
 	}
 	//during rolling upgrade, when enforcer (re)start, orchstration can be faster
-	//than agent get updated which cause neuvector device temprary to be unmanaged
+	//than agent get updated which cause neuvector device temporarily to be unmanaged
 	//workload, reset unManagedWlTimer to update unmanaged workload ip to prevent
 	//neuvector device being treated as unmanaged wl
 	if addcnt > 0 {
@@ -578,7 +578,7 @@ func addrDeviceAdd(id string, ifaces map[string][]share.CLUSIPAddr) {
 	log.WithFields(log.Fields{"count": len(ipDevMap)}).Info()
 }
 
-// With cachMutex held
+// With cacheMutex held
 func addrDeviceDelete(id string, ifaces map[string][]share.CLUSIPAddr) {
 	for _, addrs := range ifaces {
 		for _, addr := range addrs {
@@ -594,7 +594,7 @@ func addrDeviceDelete(id string, ifaces map[string][]share.CLUSIPAddr) {
 	}
 }
 
-// With cachMutex held
+// With cacheMutex held
 func addrDeviceDeleteByID(id string) bool {
 	var deled bool
 	for key, dev := range ipDevMap {
@@ -1338,7 +1338,7 @@ func updateK8sPodEvent(group, podname, domain, id string) bool {
 
 	if !bFound {
 		if obj, err := global.ORCH.GetResource(resource.RscTypePod, domain, podname); err != nil {
-			log.WithFields(log.Fields{"error": err, "group": group, "pod": podname, "domain": domain}).Error("get ressource")
+			log.WithFields(log.Fields{"error": err, "group": group, "pod": podname, "domain": domain}).Error("get resource")
 			return bPrivileged
 		} else {
 			var probeCmds [][]string
@@ -1433,7 +1433,7 @@ func workloadUpdate(nType cluster.ClusterNotifyType, key string, value []byte) {
 			wlCache.workload = &wl
 			wlCache.state = ""
 
-			//in upgrade's case this can happend
+			//in upgrade's case this can happen
 			if wl.PlatformRole != "" && wlCache.platformRole == "" {
 				wlCache.platformRole = api.PlatformContainerCore
 			} else if wl.PlatformRole == "" && wlCache.platformRole != "" {

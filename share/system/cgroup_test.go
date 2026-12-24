@@ -339,7 +339,7 @@ func TestUpperDir_Overlay2(t *testing.T) {
 	res_upper := "/var/lib/docker/overlay2/03a3f687e69707e7d9ed2864727a6b6f70a273980e7bed41ad5d98c5a7b29264/diff"
 
 	r := strings.NewReader(mounts)
-	upper, rootfs, _ := readUppperLayerPath(r, id)
+	upper, rootfs, _ := readUpperLayerPath(r, id)
 	if rootfs != res_rootfs {
 		t.Errorf("failed to obtain rootfs: %v\n", rootfs)
 	}
@@ -391,7 +391,7 @@ func TestK8sContainerd_v1_4_4(t *testing.T) {
 	}
 }
 
-func TestUpperDir_Overlay_MutipleMounts(t *testing.T) {
+func TestUpperDir_Overlay_MultipleMounts(t *testing.T) {
 	// docker Server Version: 18.06.3-ce
 	// Storage Driver: overlay2
 	mounts := `
@@ -485,7 +485,7 @@ tracefs /sys/kernel/debug/tracing tracefs rw,relatime 0 0`
 	res_upper := "/var/lib/containerd/io.containerd.snapshotter.v1.overlayfs/snapshots/1653/fs"
 
 	r := strings.NewReader(mounts)
-	upper, rootfs, _ := readUppperLayerPath(r, id)
+	upper, rootfs, _ := readUpperLayerPath(r, id)
 	if rootfs != res_rootfs {
 		t.Errorf("failed to obtain rootfs: %v\n", rootfs)
 	}
@@ -548,7 +548,7 @@ tmpfs /sys/firmware tmpfs ro,relatime 0 0`
 
 func TestDocker_Host_Proc1_Cgroupv2(t *testing.T) {
 	// docker: 20.10.0 ce
-	// OpenSuse tumbleweed (similair on the ubuntu 21.10)
+	// OpenSuse tumbleweed (similar on the ubuntu 21.10)
 	// host process: /proc/1
 	cgroup := `
 0::/../../init.scope
@@ -603,7 +603,7 @@ func TestDocker_Host_Proc1_Cgroupv2(t *testing.T) {
 
 func TestDocker_Host_ProcAny_Cgroupv2(t *testing.T) {
 	// docker: 20.10.0 ce
-	// OpenSuse tumbleweed (similair on the ubuntu 21.10)
+	// OpenSuse tumbleweed (similar on the ubuntu 21.10)
 	// host process: /proc/(other Pid)
 	cgroup := `
 0::/../..
@@ -659,7 +659,7 @@ func TestDocker_Host_ProcAny_Cgroupv2(t *testing.T) {
 
 func TestDockerNative_Container_Cgroupv2(t *testing.T) {
 	// docker native: 20.10.0 ce
-	// OpenSuse tumbleweed (similair on the ubuntu 21.10)
+	// OpenSuse tumbleweed (similar on the ubuntu 21.10)
 	// container process: /proc/<pid>
 	cgroup := `
 0::/../docker-1f1d6e2d4940ddac13abd421a2617992bf89f0e0f9a902ed58278c5f843e9ae7.scope
@@ -797,7 +797,7 @@ func TestDockerK8s_Container_SelfProbe_Cgroupv2(t *testing.T) {
 	}
 
 	// real ID was "766cc41ad9dc3fcbc498ae2982834010d0d858cd8ce62eac5f0ca1d1b1247b6c"
-	// but the alternate ID is also unqiue in the node system
+	// but the alternate ID is also unique in the node system
 	r = strings.NewReader(mountinfo)
 	id, _, found = getContainerIDByCgroupReaderV2(r, from_hostname)
 	if id != "3de9403cee30663f24308ed70211c07f82de65efa2d8dec576f356c3d40e410f" || !found { // pod ID
@@ -1117,7 +1117,7 @@ tmpfs /sys/firmware tmpfs ro,relatime,inode64 0 0
 	}
 }
 
-func TestUpperDir_Overlay_MutipleMounts2(t *testing.T) {
+func TestUpperDir_Overlay_MultipleMounts2(t *testing.T) {
 	// Crio: 1.21
 	// Storage Driver: overlay
 	// oc pod: machine-config-daemon
@@ -1423,7 +1423,7 @@ func TestUpperDir_Overlay_MutipleMounts2(t *testing.T) {
 	res_upper := "/var/lib/containers/storage/overlay/bd71ec861fd7bb0e1fec8ba016a2e02935d17941e9d3aa012b92428e268ddcf2/diff"
 
 	r := strings.NewReader(mounts)
-	upper, rootfs, _ := readUppperLayerPath(r, id)
+	upper, rootfs, _ := readUpperLayerPath(r, id)
 	if rootfs != res_rootfs {
 		t.Errorf("failed to obtain rootfs: %v\n", rootfs)
 	}

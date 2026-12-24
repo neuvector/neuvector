@@ -576,7 +576,7 @@ static void tns_parser(dpi_packet_t *p)
 
         /*
          * In the case of tcp segamentation offload,  
-         * tns content may be accross serveral 
+         * tns content may be across several 
          * packet, we do not move p->parser_asm_seq
          * until all the PDUs got assembled.
          */

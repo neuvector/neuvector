@@ -452,7 +452,7 @@ func systemUpdatePolicy(s share.CLUSGroupIPPolicyVer) bool {
 		 * recalculation, policy is then pushed to agent/dp with no rules(no addr for POD),
 		 * as a side action container mode is updated here which go through programUpdatePairs,
 		 * At the mean time "intfMonitorLoop" also pick up mac/address change event and try to
-		 * perfrom programUpdatePairs and may think there is no intf/addr change, and no update
+		 * perform programUpdatePairs and may think there is no intf/addr change, and no update
 		 * is pushed to ctrler about intf/addr change, so this POD can never get up because no
 		 * policy/rule is made ready for it and default action is deny.
 		 * solution: for non-hostmode container perform container mode change only when mac/addr is pulled
@@ -464,7 +464,7 @@ func systemUpdatePolicy(s share.CLUSGroupIPPolicyVer) bool {
 	}
 
 	if hostPolicyChangeSet.Cardinality() > 0 && prober != nil {
-		// The hostPolicyChangeSet only contains parent pod, add the childen
+		// The hostPolicyChangeSet only contains parent pod, add the children
 		// container id here as well as the prober works on individual container
 		gInfoRLock()
 		for _, c := range gInfo.activeContainers {
@@ -711,7 +711,7 @@ func processPolicyLookup(id, riskType, pname, ppath string, pid, pgid, shellCmd 
 
 		switch ppe.Action {
 		case share.PolicyActionLearn:
-			if riskType != "" { // risky processs
+			if riskType != "" { // risky process
 				bAllowSuspicious = pe.IsAllowedSuspiciousApp(svcGroup, id, riskType)
 				// override the action to checkApp
 				ppe.Action = share.PolicyActionCheckApp

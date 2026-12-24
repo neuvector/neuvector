@@ -17,7 +17,7 @@ import (
 )
 
 var (
-	ErrRequestCanceled     = errors.New("request conceled")
+	ErrRequestCanceled     = errors.New("request canceled")
 	ErrCouldNotWriteToDisk = errors.New("could not write to disk")
 )
 
@@ -141,7 +141,7 @@ func ExtractAllArchive(dst string, r io.Reader, maxFileSize int64) (int64, error
 				log.WithFields(log.Fields{"err": err}).Error("copy")
 				return untarSize, err
 			}
-			// manually close here after each file operation; defering would cause each file close
+			// manually close here after each file operation; deferring would cause each file close
 			// to wait until all operations have completed.
 			f.Close()
 

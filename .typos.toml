@@ -1,0 +1,85 @@
+# Configuration for the `typos` spell checker (https://github.com/crate-ci/typos).
+# To do the same check as the CI, run `typos .` in the root of the repository.
+
+[files]
+# Third-party code, third-party text, and test data. Do not correct these files.
+extend-exclude = [
+  "vendor/",
+  "agent/nvbench/",               # CIS benchmark and Docker Bench for Security
+  "scripts/runtime-gdb.py",       # Go project
+  "share/auth/oidc/",             # go-oidc
+  "share/cluster/api/",           # Consul API client
+  "share/scan/secrets/samples/",  # sample secrets
+  "share/scan/testdata/",
+  "share/system/sysinfo/",        # zcalusic/sysinfo
+]
+
+[default]
+extend-ignore-re = [
+  # Base64 data, for example certificates and SAML responses.
+  "[A-Za-z0-9+/]{50,}",
+  # Text from the CIS benchmark.
+  "file location identied in the Audit step",
+  # The enforcer uses `timeout` to stop a packet capture.
+  # If you correct `tiemout` in this list, the image build removes that command.
+  "rm -rf basename chcon .*",
+  # A test uses this criterion key.
+  '\\?"key\\?":\\?"lable\\?"',
+]
+
+# Abbreviations and technical terms.
+[default.extend-words]
+aks = "aks"              # Azure Kubernetes Service
+alog = "alog"            # audit log
+auther = "auther"        # authenticator
+certifi = "certifi"      # Python package
+clen = "clen"            # content length
+conver = "conver"        # conversation
+convers = "convers"      # conversations
+cpy = "cpy"              # copy
+criticals = "criticals"  # critical vulnerabilities
+iif = "iif"              # input interface
+mapp = "mapp"            # mapped port
+mis = "mis"              # prefix, as in "mis-config"
+nd = "nd"                # node
+oif = "oif"              # output interface
+recal = "recal"          # recalculate
+siz = "siz"              # size
+snet = "snet"            # subnet
+stip = "stip"            # server tip
+thr = "thr"              # thread
+wht = "wht"              # white
+
+[default.extend-identifiers]
+# These names are part of an API, a stored format, or a shared package.
+# If you correct them, you break compatibility.
+allowd_res = "allowd_res"
+Assemblys = "Assemblys"
+creater_domains = "creater_domains"
+CreaterDomains = "CreaterDomains"
+freed_assemblys = "freed_assemblys"
+FreedAssemblys = "FreedAssemblys"
+GetAssemblys = "GetAssemblys"
+GetFreedAssemblys = "GetFreedAssemblys"
+IsControllerGRPCCommpressed = "IsControllerGRPCCommpressed"
+IsEnforcerGRPCCommpressed = "IsEnforcerGRPCCommpressed"
+Kubenetes = "Kubenetes"
+PermitLeve = "PermitLeve"
+ReadMountedUppperLayerPath = "ReadMountedUppperLayerPath"
+RESTAvaiableComplianceFilter = "RESTAvaiableComplianceFilter"
+RESTTimeFomat = "RESTTimeFomat"
+SnaphotFolder = "SnaphotFolder"
+total_assemblys = "total_assemblys"
+
+# Names and data that are correct.
+112dbe66163e = "112dbe66163e"
+7e31a2a4d4074ba459f8c22ee90 = "7e31a2a4d4074ba459f8c22ee90"
+cdsi61j20equel7caka0 = "cdsi61j20equel7caka0"
+DDRESS = "DDRESS"        # "ADDRESS" without the first letter
+DE2EC0BA = "DE2EC0BA"
+Developme = "Developme"  # test data
+garant = "garant"        # test data
+mockFileMetaDatas = "mockFileMetaDatas"
+NSKN3KM0OSN854MZ2LOV90S7DFVCL6 = "NSKN3KM0OSN854MZ2LOV90S7DFVCL6"
+Pn = "Pn"                # `lsof` option
+PoinTeR = "PoinTeR"      # origin of the DNS type name "PTR"

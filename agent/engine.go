@@ -313,7 +313,7 @@ func isNeuVectorContainer(info *container.ContainerMetaExtra) (string, bool) {
 		}
 	}
 
-	// kubenetes platforms
+	// kubernetes platforms
 	if strings.HasPrefix(info.Name, "k8s_POD_") {
 		if appName, ok := labels[container.KubeKeyAppName]; ok {
 			role := nvPod2Role(appName)
@@ -380,7 +380,7 @@ func runtimeEventCallback(ev container.Event, id string, pid int) {
 			prober.ReportDockerCp(id, Agent.Name, false)
 		}
 	case container.EventNetworkCreate:
-		// ignore network creatation for now, the special lb-net endpoint is detected when new container starts
+		// ignore network creation for now, the special lb-net endpoint is detected when new container starts
 	case container.EventNetworkDelete:
 		handleNetworkDelete(id)
 	case container.EventSocketError:
@@ -520,7 +520,7 @@ func updatePods(c *containerData, quarReason *string) {
 }
 
 func changeContainerWire(c *containerData, inline bool, quar bool, quarReason *string) {
-	// If inline and it doesn't change, and only quarantine state is chagned => only need change bridge rules
+	// If inline and it doesn't change, and only quarantine state is changed => only need change bridge rules
 	if c.inline && inline {
 		c.inline = inline
 		c.quar = quar
@@ -1238,7 +1238,7 @@ func fillContainerProperties(c *containerData, parent *containerData,
 		c.blocking = parent.blocking
 		c.quar = parent.quar
 		if parent.pid == 0 {
-			//NVSHAS-7830, multiple children exist, some may not be runnig
+			//NVSHAS-7830, multiple children exist, some may not be running
 			//when parent pid=0, need to set all child hasDatapath to true
 			//NVSHAS-8406,for istio only set app container to have datapath
 			info.Sidecar = isSidecarContainer(info.Labels)

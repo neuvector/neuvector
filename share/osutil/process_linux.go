@@ -443,7 +443,7 @@ func GetProcessUIDs(pid int) (name string, ppid, ruid, euid int) {
 				name = name[:i]
 			}
 			if name == "exe" {
-				//make sure the process name not be "exe". it's a temparary one
+				//make sure the process name not be "exe". it's a temporary one
 				name = ""
 			}
 		} else if strings.HasPrefix(line, "PPid:\t") {

@@ -199,7 +199,7 @@ func getAppMap(portsMap map[osutil.SocketInfo]*procApp) {
 	//so we need to find out the application after the whole container identified
 	if erlangPort.Port != 0 {
 		if conServer != 0 {
-			// update epmd server since they have diffferent inodes but shared the same tcp/port
+			// update epmd server since they have different inodes but shared the same tcp/port
 			for port, papp := range portsMap {
 				if port.Port == erlangPort.Port && port.IPProto == erlangPort.IPProto {
 					papp.App.Server = conServer

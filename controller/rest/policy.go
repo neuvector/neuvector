@@ -334,7 +334,7 @@ func normalizeApps(apps []string) ([]string, error) {
 			}
 			appSet.Add(id)
 		} else {
-			return nil, fmt.Errorf("Unknonwn application name: %s", app)
+			return nil, fmt.Errorf("Unknown application name: %s", app)
 		}
 	}
 
@@ -1129,7 +1129,7 @@ func replacePolicyRule(scope string, w http.ResponseWriter, r *http.Request, rul
 					del.Remove(rr.ID)
 					existingRule = true
 				} // else {
-				// ignore new or unaccessible learned rules in rules param
+				// ignore new or inaccessible learned rules in rules param
 				// }
 			} // ignore learned rules when scope=fed
 		case api.CfgTypeGround:
@@ -1269,22 +1269,22 @@ func replacePolicyRule(scope string, w http.ResponseWriter, r *http.Request, rul
 		}
 	}
 
-	var newPolicys []*share.CLUSRuleHead
+	var newPolicies []*share.CLUSRuleHead
 	if !nsUser {
 		// when scope=local, for admin/fedAdmin:
 		// 	keep:           contains unchanged federal/ground rules head list
 		// 	new:            contains new learned/userCreate head list
-		// when scope=local, for namesapce user:
-		// 	keep:           contains unchanged federal/ground rules & unaccessible learned/user-created rules head list
+		// when scope=local, for namespace user:
+		// 	keep:           contains unchanged federal/ground rules & inaccessible learned/user-created rules head list
 		// 	new:            contains extra added user-created rules' head list
 		// when scope=fed:
 		// 	keep:           contains unchanged local(ground/learned/userCreated) rules head list
 		// 	new:            contains new federal rules head list
 		switch scope {
 		case share.ScopeLocal: // When replacing local rules, only learned & user-created rules could change
-			newPolicys = append(keep, new...)
+			newPolicies = append(keep, new...)
 		case share.ScopeFed: // When replacing federal rules, only fed rules could change
-			newPolicys = append(new, keep...)
+			newPolicies = append(new, keep...)
 		}
 	} else {
 		// `keep` contains all existing rule heads. now mark all un-refilled spots in 'keep' as id=0
@@ -1313,7 +1313,7 @@ func replacePolicyRule(scope string, w http.ResponseWriter, r *http.Request, rul
 			}
 		}
 		// now there is no hole in 'keep'
-		newPolicys = append(keep, new...)
+		newPolicies = append(keep, new...)
 	}
 
 	// There might be new learned rules created between GET("/v1/policy/rule") & PATCH("/v1/policy/rule") that they are not included in the the patch request payload.
@@ -1322,7 +1322,7 @@ func replacePolicyRule(scope string, w http.ResponseWriter, r *http.Request, rul
 	// So we just append those new learned rules to the end of the header list
 	{
 		policyIDsNew := utils.NewSet()
-		for _, crh := range newPolicys {
+		for _, crh := range newPolicies {
 			if crh.CfgType == share.Learned {
 				policyIDsNew.Add(crh.ID)
 			}
@@ -1339,7 +1339,7 @@ func replacePolicyRule(scope string, w http.ResponseWriter, r *http.Request, rul
 		for id_ := range newLearnedRuleIDs.Iter() {
 			// caller doesn't say to delete this learned rule
 			var id = id_.(uint32)
-			newPolicys = append(newPolicys, &share.CLUSRuleHead{
+			newPolicies = append(newPolicies, &share.CLUSRuleHead{
 				ID:      id,
 				CfgType: share.Learned,
 			})
@@ -1352,7 +1352,7 @@ func replacePolicyRule(scope string, w http.ResponseWriter, r *http.Request, rul
 	var lastError error
 
 	// Write rule ID list to cluster
-	if err := clusHelper.PutPolicyRuleListTxn(txn, newPolicys); err != nil {
+	if err := clusHelper.PutPolicyRuleListTxn(txn, newPolicies); err != nil {
 		lastError = err
 	}
 

@@ -8,9 +8,9 @@ import (
 
 const (
 	CategoryEvent     = "event"
-	CategoryViolation = "violation" // merged into CategoryRuntime in config, stil used in log category
-	CategoryThreat    = "threat"    // merged into CategoryRuntime in config, stil used in log category
-	CategoryIncident  = "incident"  // merged into CategoryRuntime in config, stil used in log category
+	CategoryViolation = "violation" // merged into CategoryRuntime in config, still used in log category
+	CategoryThreat    = "threat"    // merged into CategoryRuntime in config, still used in log category
+	CategoryIncident  = "incident"  // merged into CategoryRuntime in config, still used in log category
 	CategoryRuntime   = "security-event"
 	CategoryAudit     = "audit"
 )
@@ -150,7 +150,7 @@ const (
 	EventNameExport                      = "Configuration.Export"
 	EventNameImportFail                  = "Configuration.Import.Failed"
 	EventNameExportFail                  = "Configuration.Export.Failed"
-	EventNameCloudScanNormal             = "Cloud.Scan.Normal" // for cloud scan nomal ret
+	EventNameCloudScanNormal             = "Cloud.Scan.Normal" // for cloud scan normal ret
 	EventNameCloudScanAlert              = "Cloud.Scan.Alert"  // for cloud scan ret with alert
 	EventNameCloudScanFail               = "Cloud.Scan.Fail"   // for cloud scan fail
 	EventNameGroupAutoRemove             = "Group.Auto.Remove"

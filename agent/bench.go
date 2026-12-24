@@ -241,7 +241,7 @@ func (b *Bench) BenchLoop() {
 	var masterScript, workerScript, remediation string
 	b.taskScanner = newTaskScanner(b, scanWorkerMax)
 	b.cisYAMLMode = true
-	//after the host bench, it will schedule a container bench automaticly even if no container
+	//after the host bench, it will schedule a container bench automatically even if no container
 	for {
 		select {
 		case <-b.hostTimer.C:

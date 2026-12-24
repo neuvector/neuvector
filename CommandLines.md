@@ -21,7 +21,7 @@ DISABLE_PACKET_CAPTURE
 > Disable packet capture 
 
 CTRL_PERSIST_CONFIG
-> Enable save and restore persisted configuratons.
+> Enable save and restore persisted configurations.
 
 FED_SERVER_PORT
 > Federation master server port
@@ -40,7 +40,7 @@ CONTAINER_NET_TYPE
 > Options are 'default' and 'macvlan'
 
 NV_SYSTEM_GROUPS
-> Specify the services that match the filters as system contaienr.
+> Specify the services that match the filters as system container.
 > NV_SYSTEM_GROUPS=ucp-*;node
 
 ### Scanner

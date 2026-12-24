@@ -527,7 +527,7 @@ static void tds_parser(dpi_packet_t *p)
         }
 
         /*
-         * tds packet can be accross serveral 
+         * tds packet can be across several 
          * packets, we do not move p->parser_asm_seq
          * until all the PDUs got assembled.
          */

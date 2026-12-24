@@ -379,7 +379,7 @@ func (ep cfgEndpoint) backup(fedRole string) error {
 		return err
 	}
 	if stat.Size() == 0 && ep.name == share.CFGEndpointUser {
-		log.WithFields(log.Fields{"endpoint": ep.name}).Error("Ingore empty backup file")
+		log.WithFields(log.Fields{"endpoint": ep.name}).Error("Ignore empty backup file")
 		return fmt.Errorf("Empty backup file")
 	}
 

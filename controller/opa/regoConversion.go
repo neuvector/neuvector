@@ -40,21 +40,21 @@ func ConvertToRegoRule(rule *share.CLUSAdmissionRule) string {
 
 func ConvertToRegoRuleWithOptions(rule *share.CLUSAdmissionRule, options *RegoConversionOptions) string {
 	// has custom criteria
-	hasCusomCriteria := false
+	hasCustomCriteria := false
 	for _, c := range rule.Criteria {
 		if c.Type == "saBindRiskyRole" {
 			return ""
 		}
 
 		if c.Type != "" {
-			hasCusomCriteria = true
+			hasCustomCriteria = true
 
 			// normalize the path
 			c.Path = strings.ReplaceAll(c.Path, ".0", "[_]")
 		}
 	}
 
-	if !hasCusomCriteria {
+	if !hasCustomCriteria {
 		return ""
 	}
 

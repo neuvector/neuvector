@@ -660,7 +660,7 @@ static void dpi_session_tick_timeout(timer_entry_t *n)
 // This is a very simple protection schema, to reset the session if no data sent from client
 // for a short period of time. Possible improvements include,
 // 1. Set a shorter timeout after TWH done, count how many concurrent sessions reach and stay
-//    in this state, start resetting sessions if threashold is reached;
+//    in this state, start resetting sessions if threshold is reached;
 // 2. Instead of counting total sessions, count how fast sessions reach the shorter timeout.
 //
 // For simplicity now, logic #2 is used.
@@ -694,7 +694,7 @@ static void session_nodata_timeout(timer_entry_t *n)
 
 This is commented out because,
 1. controller does this if application is not identified by data path
-2. applicaiton in client and server side session are different 
+2. application in client and server side session are different 
 
 void assign_session_app_by_port(dpi_packet_t *p, dpi_session_t *s)
 {
@@ -985,7 +985,7 @@ void dpi_udp_tracker(dpi_packet_t *p)
 }
 
 
-#define ICMP_TUNNEL_THRESHOD  3
+#define ICMP_TUNNEL_THRESHOLD  3
 #define ICMP_TUNNEL_REPORTED  255
 void dpi_icmp_tunneling_check(dpi_packet_t *p)
 {
@@ -1011,7 +1011,7 @@ void dpi_icmp_tunneling_check(dpi_packet_t *p)
                 client->icmp_times = 0;
             } else {
                 client->icmp_times ++;
-                if (client->icmp_times == ICMP_TUNNEL_THRESHOD) {
+                if (client->icmp_times == ICMP_TUNNEL_THRESHOLD) {
                     client->icmp_times = ICMP_TUNNEL_REPORTED;
                     dpi_threat_trigger(DPI_THRT_ICMP_TUNNELING, p, "ICMP tunneling");
                 }

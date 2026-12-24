@@ -165,7 +165,7 @@ func getPlatform(containers []*container.ContainerMeta) (string, string, string,
 				hasUpdatedPlatform = true
 			}
 
-			// containerCloudPlatform should consistant, thus keep updating if it's not empty
+			// containerCloudPlatform should consistent, thus keep updating if it's not empty
 			if cloudPlatform == "" {
 				cloudPlatform = containerCloudPlatform
 			}

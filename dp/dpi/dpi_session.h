@@ -62,7 +62,7 @@ typedef struct dpi_wing_ {
 #define DPI_SESS_FLAG_POLICY_APP_READY   0x0200  // Session has app ready for policy eval
 #define DPI_SESS_FLAG_START_LOGGED       0x0400  // Session start has been logged
 #define DPI_SESS_FLAG_SCAN               0x0800
-#define DPI_SESS_FLAG_IGNOR_PATTERN      0x1000
+#define DPI_SESS_FLAG_IGNORE_PATTERN      0x1000
 #define DPI_SESS_FLAG_XFF                0x2000
 #define DPI_SESS_FLAG_PROXYMESH          0x4000
 #define DPI_SESS_FLAG_MESH_TO_SVR        0x8000

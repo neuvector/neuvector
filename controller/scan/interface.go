@@ -335,7 +335,7 @@ func (m *scanMethod) StoreRepoScanResult(result *share.ScanResult) error {
 		img = share.CLUSImage{Repo: fmt.Sprintf("%s:%s", result.Registry, result.Repository), Tag: result.Tag}
 	}
 
-	// Chekc if the image already exists
+	// Check if the image already exists
 	for _, img1 := range imgs {
 		if img == img1 {
 			return nil

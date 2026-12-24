@@ -44,12 +44,12 @@ func profileConfigUpdate(nType cluster.ClusterNotifyType, key string, value []by
 		cacheMutexLock()
 		profileGroups[group] = &profile
 		cacheMutexUnlock()
-		procRuleHelper.AddProcesProfile(&profile)
+		procRuleHelper.AddProcessProfile(&profile)
 
 	case cluster.ClusterNotifyDelete:
 		cacheMutexLock()
 		if profile, ok := profileGroups[group]; ok {
-			procRuleHelper.DeleteProcesProfile(profile)
+			procRuleHelper.DeleteProcessProfile(profile)
 			delete(profileGroups, group)
 		}
 		cacheMutexUnlock()
@@ -370,7 +370,7 @@ func (m *CacheMethod) GetFedProcessProfileCache() []*share.CLUSProcessProfile {
 	return ret
 }
 
-// a dedicated service for reporting system with serialized in the occuring sequence
+// a dedicated service for reporting system with serialized in the occurring sequence
 var processEntries []map[string][]*share.CLUSProcessProfileEntry = make([]map[string][]*share.CLUSProcessProfileEntry, 0)
 var processEntryMux sync.Mutex
 

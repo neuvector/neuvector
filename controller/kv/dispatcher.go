@@ -13,13 +13,13 @@ import (
 
 // A kv dispatcher for the "push-config" profile distributions
 // (1) WorkloadJoin(): add node-cache, workload(container id), update custom-groups for dispatcher
-// (2) WorkloadLeave(): remove workloads, if its count reach zero in a node, remove learned/custom(no more referece) groups from the node
+// (2) WorkloadLeave(): remove workloads, if its count reach zero in a node, remove learned/custom(no more reference) groups from the node
 // (3) NodeLeave: remove node-cache, purge node from group2nodes
 // (4) CustomGroupUpdate: handle custom group additions/updates/removes(criteria changes) to maintain group2nodes
 // (5) CustomGroupDelete: remove entries in the group2nodes
-// (6) PutProfile: dispatch "kv put" operatios, based on group2nodes
+// (6) PutProfile: dispatch "kv put" operations, based on group2nodes
 // (7) IsGroupAdded: a reference for outsiders (performance)
-// (8) GroupDeleted: remove no-more-refereced group from the node
+// (8) GroupDeleted: remove no-more-referenced group from the node
 
 // Two major types of "profile" groups in the dispatcher
 // (1) Service groups: learned containers/pods (from workloads); like: nodes, fed.nodes, nv.pods
@@ -317,7 +317,7 @@ func (dpt *kvDispatcher) WorkloadJoin(node, group, id string, customGrps utils.S
 // from cacher
 // Two options:
 //
-//	(1) (current) purge the custom groups immediately(it needs the validatation of all other groups/workloads).
+//	(1) (current) purge the custom groups immediately(it needs the validation of all other groups/workloads).
 //	(2) a 30-minutes timer to purge the unaffected custom groups
 func (dpt *kvDispatcher) WorkloadLeave(node, group, id string, customGrps utils.Set, bLeader bool) {
 	// log.WithFields(log.Fields{"node": node, "group": group, "id": id, "customs": customGrps.String()}).Debug("DPT:")

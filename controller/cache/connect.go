@@ -863,7 +863,7 @@ func UpdateConnections(conns []*share.CLUSConnection) {
 func preQualifyConnect(conn *share.CLUSConnection) bool {
 	/*
 		if conn.IPProto != syscall.IPPROTO_TCP && conn.IPProto != syscall.IPPROTO_UDP && conn.Severity == 0 {
-			cctx.ConnLog.WithFields(log.Fields{"protocol": conn.IPProto}).Debug("Ignore non-TCP/UDP conntection")
+			cctx.ConnLog.WithFields(log.Fields{"protocol": conn.IPProto}).Debug("Ignore non-TCP/UDP connection")
 			return false
 		}
 	*/
@@ -1687,7 +1687,7 @@ func connectOrchHostDelete(ipnets []net.IPNet) {
 
 // Only delete graph link, keep the policy link
 func connectWorkloadDeleteLink(id string, param interface{}) {
-	log.WithFields(log.Fields{"node": id}).Debug("Delete node linke")
+	log.WithFields(log.Fields{"node": id}).Debug("Delete node link")
 
 	graphMutexLock()
 	defer graphMutexUnlock()
@@ -2138,7 +2138,7 @@ func filterConvers(
 	return conver
 }
 
-// If domainFileter is "", return endpoints of all domains - there is no 'global domain'.
+// If domainFilter is "", return endpoints of all domains - there is no 'global domain'.
 func (m CacheMethod) GetAllApplicationConvers(
 	groupFilter, domainFilter string, acc *access.AccessControl,
 ) ([]*api.RESTConversationCompact, []*api.RESTConversationEndpoint) {
@@ -2184,7 +2184,7 @@ func (m CacheMethod) GetAllApplicationConvers(
 			to, ok := epsMap[o.(string)]
 			if !ok {
 				// The 'to' end is not visible to the login user, still include the conversation.
-				// Cannot add the endpoint to epsMap, which will have better performace if the endpoint is gonna used
+				// Cannot add the endpoint to epsMap, which will have better performance if the endpoint is gonna used
 				// many times, because we use epsMap to check conversation duplication, see 'in-link' logic.
 				if cache, ok := wlCacheMap[o.(string)]; ok {
 					to = workload2EndpointREST(cache, true)

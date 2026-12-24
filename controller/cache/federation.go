@@ -36,11 +36,11 @@ const _maxScanResultCount int = 2
 var fedRulesRevisionCache share.CLUSFedRulesRevision
 
 // On master cluster,   it stores the revisions of fed registry/repo scan data
-// On managed clusters, it stores the revisions of fed registry/repo scan data from the lastest polling
+// On managed clusters, it stores the revisions of fed registry/repo scan data from the latest polling
 var fedScanDataRevsCache share.CLUSFedScanRevisions
 
 // On master cluster,   it stores the scan result hash of the scanned images in fed registry/repo
-// On managed clusters, it stores the scan result hash of the scanned images in fed registry/repo from the lastest polling
+// On managed clusters, it stores the scan result hash of the scanned images in fed registry/repo from the latest polling
 var fedScanResultHash map[string]map[string]string = make(map[string]map[string]string) // registry name : image id : scan result hash(hex of sha256)
 
 var cachedFedSettingsRev map[string]uint64 // contains only the revisions of the fed rules subset for the last polling managed cluster

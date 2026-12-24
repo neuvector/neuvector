@@ -64,7 +64,7 @@ type FileAccessCtrl struct {
 	prober        *Probe
 	ctrlMux       sync.Mutex
 	fanfd         *fanotify.NotifyFD
-	roots         map[string]*rootFd // container id, invidual control list
+	roots         map[string]*rootFd // container id, individual control list
 	lastReportPid int                // filtering reppeated report
 	marks         int                // monitor total aloocated marks
 	cflag         uint64             // fanotify configuration flags( open-perm or exec-perm)
@@ -190,7 +190,7 @@ func NewFileAccessCtrl(p *Probe) (*FileAccessCtrl, bool) {
 	}
 	fa.cflag = unix.FAN_OPEN_PERM
 
-	// perferable flag
+	// preferable flag
 	if fa.isSupportExecPerm() {
 		log.Info("FA: Use ExecPerm")
 		fa.cflag = unix.FAN_OPEN_EXEC_PERM
@@ -849,7 +849,7 @@ func (fa *FileAccessCtrl) processEvent(ev *fanotify.EventMetadata) (bool, string
 
 			if res < rule_allowed {
 				// the same event with the same pid will come into the routine twice
-				if fa.lastReportPid != ppid { // it solve 80% case, let the aggregater to filter out the same pid's reports
+				if fa.lastReportPid != ppid { // it solve 80% case, let the aggregator to filter out the same pid's reports
 					go func() {
 						var msg string
 						switch rule_uuid {
@@ -990,7 +990,7 @@ func (fa *FileAccessCtrl) GetProbeData() *FileAccessProbeData {
 	return &probeData
 }
 
-// Let the execeptional apps pass
+// Let the exceptional apps pass
 // (no idea which symbolic-link app is going to run at next, like "ps in the busybox shell").
 // Definitively, we want to bypass "ps" here and screen them at the process killer
 // For example, the "ps" commands (opening "/bin/busybox") for runtime services:

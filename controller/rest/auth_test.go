@@ -205,7 +205,7 @@ func TestLDAPLogin(t *testing.T) {
 	mockAuther.addPasswordUser("user", "pass", []string{"group2"})
 	remoteAuther = &mockAuther
 
-	// Explictly set auth-order
+	// Explicitly set auth-order
 	cacher = &mockCache{
 		systemConfig: api.RESTSystemConfig{AuthOrder: []string{"ldap1"}},
 	}
@@ -280,7 +280,7 @@ func TestLDAPLoginShadowUser(t *testing.T) {
 	mockAuther.addPasswordUser("user", "pass", []string{"group2"})
 	remoteAuther = &mockAuther
 
-	// Explictly set auth-order
+	// Explicitly set auth-order
 	cacher = &mockCache{
 		systemConfig: api.RESTSystemConfig{AuthOrder: []string{"ldap1"}},
 	}
@@ -541,7 +541,7 @@ func TestSAMLLogin(t *testing.T) {
 	}
 	w = loginServerToken("token", "ldap1")
 	if w.status != http.StatusUnauthorized {
-		t.Errorf("Login should fail, smal login to ldap: status=%v.", w.status)
+		t.Errorf("Login should fail, saml login to ldap: status=%v.", w.status)
 	}
 
 	// Enable saml server
@@ -890,7 +890,7 @@ func TestOIDCLogin(t *testing.T) {
 	}
 	w = loginServerToken("token", "ldap1")
 	if w.status != http.StatusUnauthorized {
-		t.Errorf("Login should fail, smal login to ldap: status=%v.", w.status)
+		t.Errorf("Login should fail, saml login to ldap: status=%v.", w.status)
 	}
 
 	// Enable oidc server

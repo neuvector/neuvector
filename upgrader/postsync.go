@@ -804,7 +804,7 @@ func (ic *InternalCertUpgrader) UpdateInitialSecretIfRequired(ctx context.Contex
 
 	check, err := ic.ShouldCheckAndUpdateInitialSecret(ctx, secret)
 	if err != nil {
-		return nil, false, fmt.Errorf("failed to deterimine whether we should update secret: %w", err)
+		return nil, false, fmt.Errorf("failed to determine whether we should update secret: %w", err)
 	}
 
 	if !check {

@@ -572,7 +572,7 @@ func scanDone(id string, objType share.ScanObjectType, report *share.CLUSScanRep
 
 		err := db.PopulateAssetVul(dbAssetVul)
 		if err != nil {
-			log.WithError(err).Error("Failed to poulate asset to db")
+			log.WithError(err).Error("Failed to populate asset to db")
 		}
 		report.Vuls = nil
 		report.Modules = nil
@@ -1427,7 +1427,7 @@ func rescaleScanner(autoscaleCfg share.CLUSSystemConfigAutoscale, totalScanners 
 		// there is scanning task waiting in the queue now
 		switch autoscaleCfg.Strategy {
 		case api.AutoScaleImmediate:
-			// increase scanner count by 1 with immediate stragedy.
+			// increase scanner count by 1 with immediate strategy.
 			// it could take about 0 ~ 1 minute to start a new scanner considering scannerTicker is 1 minute
 			newReplicas = newReplicas + 1
 			lastTaskQState = task_Q_NonEmpty
@@ -1486,14 +1486,14 @@ func rescaleScanner(autoscaleCfg share.CLUSSystemConfigAutoscale, totalScanners 
 							Event:      share.CLUSEvScannerAutoScaleDisabled,
 							ReportedAt: time.Now().UTC(),
 						}
-						clog.Msg = "Scanner autoscale is disabled because someone reverted the scaling for 3 continous times."
+						clog.Msg = "Scanner autoscale is disabled because someone reverted the scaling for 3 continuous times."
 						if err := cctx.EvQueue.Append(&clog); err != nil {
 							log.WithError(err).Warn("failed to append autoscale disabled event to queue")
 						}
 						skipScale = true
 						log.Info(clog.Msg)
 					} else {
-						log.WithFields(log.Fields{"strategy": cfg.ScannerAutoscale.Strategy}).Info("failed to disabl autoscale")
+						log.WithFields(log.Fields{"strategy": cfg.ScannerAutoscale.Strategy}).Info("failed to disable autoscale")
 					}
 				}
 			}

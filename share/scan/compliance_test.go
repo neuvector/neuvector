@@ -91,8 +91,8 @@ func TestSetup(t *testing.T) {
 	updateComplianceMetasFromMap(mockComplianceMetaConfig.Metas, mockComplianceMetaConfig.MetaMap, mockComplianceMetaConfig.MetasV2, mockComplianceMetaConfig.MetaMapV2)
 }
 
-func TestTagConsistance(t *testing.T) {
-	// Hard-coded the tag into the cisItems, we wnat to make sure this works fine.
+func TestTagConsistency(t *testing.T) {
+	// Hard-coded the tag into the cisItems, we want to make sure this works fine.
 	// Make sure run this first, this is to test the cisItems is correct or not
 	path := filepath.Join(".", "testdata", "validate_tag.json")
 

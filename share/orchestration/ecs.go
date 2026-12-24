@@ -28,8 +28,8 @@ func (d *ecs) GetServiceFromPodLabels(namespace, pod, node string, labels map[st
 }
 
 func (d *ecs) GetService(meta *container.ContainerMeta, node string) *Service {
-	if seviceName, ok := meta.Labels[container.NeuvectorSetServiceName]; ok && CustomServiceNameEnabled() {
-		return &Service{Name: seviceName}
+	if serviceName, ok := meta.Labels[container.NeuvectorSetServiceName]; ok && CustomServiceNameEnabled() {
+		return &Service{Name: serviceName}
 	}
 
 	cluster := meta.Labels[container.ECSCluster]

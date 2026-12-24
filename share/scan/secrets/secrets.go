@@ -17,7 +17,7 @@ import (
 	log "github.com/sirupsen/logrus"
 )
 
-// FileType is a file spefification
+// FileType is a file specification
 type FileType struct {
 	Description string
 	Expression  string
@@ -63,7 +63,7 @@ type SecretPatternConfig struct {
 	PatternList []string `json:"pattern_list"`
 }
 
-// TBD: suggestion examples, needs more specific recommdation on the exposed secrets
+// TBD: suggestion examples, needs more specific recommendation on the exposed secrets
 const (
 	msgCloak       = "Please cloak your password and secret key"
 	msgRemove      = "Please remove the file if it is not necessary"
@@ -274,7 +274,7 @@ func buildConfig(config Config) (Config, error) {
 	}
 
 	if config.SkipFolder == nil {
-		// skip common unused flders during production: test/unittest/..... for a prject following a common practice
+		// skip common unused flders during production: test/unittest/..... for a project following a common practice
 		// for example, node js: https://gist.github.com/tracker1/59f2c13044315f88bee9
 		config.SkipFolder = []FileType{
 			{Description: "nodeJS project", Expression: `\/node_modules\/\S+\/(test|unit|integration|env|testing)$`},

@@ -453,7 +453,7 @@ func getDlpRuleID(dlpsensor *share.CLUSDlpSensor) uint32 {
 	}
 }
 
-// lock is alreay hold when call this function
+// lock is already hold when call this function
 // clusHelper.AcquireLock(share.CLUSLockPolicyKey, clusterLockWait)
 func CreatePredefaultSensor() {
 	kv.CreateDefDlpRules(true)

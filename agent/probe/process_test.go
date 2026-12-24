@@ -74,7 +74,7 @@ func (d *dummyRTDriver) ListServices() ([]*container.Service, error) {
 	Host-only:
 
 	echo $SHELL
-	==> /bin/bash (not relaible because the script can assigne its shell command, like: "#!/bin/sh")
+	==> /bin/bash (not reliable because the script can assign its shell command, like: "#!/bin/sh")
 
 	Common (posix, unix) shell commands on modern Linux systems:
 		/bin/ash
@@ -103,7 +103,7 @@ func (d *dummyRTDriver) ListServices() ([]*container.Service, error) {
 		It will be recorded as {"sh", "/bin/dash"}
 ***************************/
 
-func TestIsShellSCript(t *testing.T) {
+func TestIsShellScript(t *testing.T) {
 	apps := map[uint32]*procInternal{
 		// non-shell-script
 		1: {name: "name", path: "path", cmds: []string{"name", "param"}},

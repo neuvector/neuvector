@@ -83,18 +83,18 @@ func TestDockerHubAuth(t *testing.T) {
 			mockdata: []mockData{
 				{
 					responseCode: 200,
-					response:     "{\"respose\": \"ok\"}",
+					response:     "{\"response\": \"ok\"}",
 				},
 			},
 		},
 		{
 			token:       "",
 			responseMsg: "",
-			errMsg:      "failed to authenticate: 429: {\"respose\": \"too many requests\"}",
+			errMsg:      "failed to authenticate: 429: {\"response\": \"too many requests\"}",
 			mockdata: []mockData{
 				{
 					responseCode: 429,
-					response:     "{\"respose\": \"too many requests\"}",
+					response:     "{\"response\": \"too many requests\"}",
 				},
 			},
 		},
@@ -172,7 +172,7 @@ func TestDockerHubReauth(t *testing.T) {
 		{
 			name:        "Happy case",
 			token:       "",
-			responseMsg: "{\"respose\": \"ok\"}",
+			responseMsg: "{\"response\": \"ok\"}",
 			errMsg:      "",
 			mockdata: []mockData{
 				{
@@ -181,7 +181,7 @@ func TestDockerHubReauth(t *testing.T) {
 				},
 				{
 					responseCode: 200,
-					response:     "{\"respose\": \"ok\"}",
+					response:     "{\"response\": \"ok\"}",
 				},
 			},
 		},
@@ -296,19 +296,19 @@ func TestDockerHubRoundTrip(t *testing.T) {
 		{
 			name:        "Happy case",
 			token:       "",
-			responseMsg: "{\"respose\": \"ok\"}",
+			responseMsg: "{\"response\": \"ok\"}",
 			errMsg:      "",
 			mockdata: []mockData{
 				{
 					responseCode: 200,
-					response:     "{\"respose\": \"ok\"}",
+					response:     "{\"response\": \"ok\"}",
 				},
 			},
 		},
 		{
 			name:        "Happy case#2",
 			token:       "",
-			responseMsg: "{\"respose\": \"ok\"}",
+			responseMsg: "{\"response\": \"ok\"}",
 			errMsg:      "",
 			mockdata: []mockData{
 				{
@@ -321,7 +321,7 @@ func TestDockerHubRoundTrip(t *testing.T) {
 				},
 				{
 					responseCode: 200,
-					response:     "{\"respose\": \"ok\"}",
+					response:     "{\"response\": \"ok\"}",
 				},
 			},
 		},

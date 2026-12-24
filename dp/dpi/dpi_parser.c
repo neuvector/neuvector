@@ -205,7 +205,7 @@ void dpi_proto_parser(dpi_packet_t *p)
         p->pkt_buffer = &p->asm_pkt;
     }
 
-    // Set asm_seq to the lastest possible, and set per-parser one the earliest.
+    // Set asm_seq to the latest possible, and set per-parser one the earliest.
     p->asm_seq = p->this_wing->next_seq;
 
     if (s->flags & DPI_SESS_FLAG_ONLY_PARSER) {
@@ -293,7 +293,7 @@ void dpi_midstream_proto_praser(dpi_packet_t *p) {
             cp->midstream(p);
         }
         if (!BITMASK_TEST(s->parser_bits, s->only_parser)) {
-            DEBUG_LOG(DBG_PARSER, p, "Mid stream Skip parsers,sesssion id=%d\n", p->session->id);
+            DEBUG_LOG(DBG_PARSER, p, "Mid stream Skip parsers,session id=%d\n", p->session->id);
             s->flags |= DPI_SESS_FLAG_SKIP_PARSER;
             s->flags &= ~DPI_SESS_FLAG_ONLY_PARSER;
         }
@@ -319,7 +319,7 @@ void dpi_midstream_proto_praser(dpi_packet_t *p) {
             s->flags |= DPI_SESS_FLAG_SKIP_PARSER;
             /*
              * For mid stream packet, since app may not be identified,
-             * policy will not be reevaled if app cannot be identified - NVSHAS-315
+             * policy will not be re-evaluated if app cannot be identified - NVSHAS-315
              */
             break;
         case 1:

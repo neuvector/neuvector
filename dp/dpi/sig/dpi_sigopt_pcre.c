@@ -220,7 +220,7 @@ pcre_confirm:
         }
         ret = 0;
     } else {
-        /* Match succeded. Get a pointer to the output vector, where string offsets are
+        /* Match succeeded. Get a pointer to the output vector, where string offsets are
         stored. */
         ovector = pcre2_get_ovector_pointer(match_data);
         DEBUG_LOG(DBG_DETECT, NULL, "Match succeeded between offset0 %d and offset1 %d\n", (int)ovector[0],(int)ovector[1]);

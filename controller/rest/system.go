@@ -61,7 +61,7 @@ func parseWebUrl(l string) error {
 		return err
 	}
 	if u.Scheme != "http" && u.Scheme != "https" {
-		return fmt.Errorf("Unsupport schema")
+		return fmt.Errorf("Unsupported schema")
 	}
 	return nil
 }
@@ -741,8 +741,8 @@ func handlerSystemRequest(w http.ResponseWriter, r *http.Request, ps httprouter.
 			restRespError(w, http.StatusBadRequest, api.RESTErrInvalidRequest)
 			return
 		}
-		if err := setServiceProcessBaslineAll(*rc.BaselineProfile, acc); err != nil {
-			log.WithFields(log.Fields{"error": err}).Error("Fail to set process basline option")
+		if err := setServiceProcessBaselineAll(*rc.BaselineProfile, acc); err != nil {
+			log.WithFields(log.Fields{"error": err}).Error("Fail to set process baseline option")
 			restRespError(w, http.StatusInternalServerError, api.RESTErrFailWriteCluster)
 			return
 		}
@@ -2707,7 +2707,7 @@ func rawExport(w http.ResponseWriter, sections utils.Set) error {
 func multipartExport(w http.ResponseWriter, sections utils.Set) error {
 	log.WithFields(log.Fields{"sections": sections}).Info()
 
-	// TODO: Use chunk encoding to support real streamming
+	// TODO: Use chunk encoding to support real streaming
 	mpw := multipart.NewWriter(w)
 	defer mpw.Close()
 

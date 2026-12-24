@@ -1877,7 +1877,7 @@ static int dp_ctrl_cfg_dlp(json_t *msg)
         if ((flag & MSG_START) && rule_ids_obj != NULL) {
             int k;
             struct cds_lfht_node *dlp_rid_node;
-            //disalbe previous configured rids
+            //disable previous configured rids
             RCU_MAP_FOR_EACH(&ep->dlp_rid_map, dlp_rid_node) {
                 io_dlp_ruleid_t *dlprid = STRUCT_OF(dlp_rid_node, io_dlp_ruleid_t, node);
                 if (dlprid->enable) {
@@ -1919,7 +1919,7 @@ static int dp_ctrl_cfg_dlp(json_t *msg)
         if ((flag & MSG_START) && waf_rule_ids_obj != NULL) {
             int k;
             struct cds_lfht_node *waf_rid_node;
-            //disalbe previous configured rids
+            //disable previous configured rids
             RCU_MAP_FOR_EACH(&ep->waf_rid_map, waf_rid_node) {
                 io_dlp_ruleid_t *wafrid = STRUCT_OF(waf_rid_node, io_dlp_ruleid_t, node);
                 if (wafrid->enable) {
@@ -2540,15 +2540,15 @@ int dp_ctrl_threat_log(DPMsgThreatLog *log)
 }
 
 // -- rate limiter
-void dp_rate_limiter_reset(dp_rate_limter_t *rl, uint16_t dur, uint16_t dur_cnt_limit)
+void dp_rate_limiter_reset(dp_rate_limiter_t *rl, uint16_t dur, uint16_t dur_cnt_limit)
 {
-    memset(rl, 0, sizeof(dp_rate_limter_t));
+    memset(rl, 0, sizeof(dp_rate_limiter_t));
     rl->dur = dur;
     rl->dur_cnt_limit = dur_cnt_limit;
     rl->start = get_current_time();
 }
 
-int dp_rate_limiter_check(dp_rate_limter_t *rl)
+int dp_rate_limiter_check(dp_rate_limiter_t *rl)
 {
     uint32_t cur = get_current_time();
     int ret;
@@ -2579,7 +2579,7 @@ int dp_read_conn_stats(conn_stats_t *s, int thr_id)
     thr_id = thr_id % MAX_DP_THREADS;
 
     dp_thread_data_t *th_data = &g_dp_thread_data[thr_id];
-    dp_rate_limter_t *rl = &th_data->conn4_rl;
+    dp_rate_limiter_t *rl = &th_data->conn4_rl;
 
     s->limit_drop = rl->total_drop;
     s->limit_pass = rl->total_pass;
@@ -2684,7 +2684,7 @@ int dp_ctrl_connect_report(DPMsgSession *log, DPMonitorMetric *metric, int count
         uint32_t idx = th_data->conn4_map_cur;
         rcu_map_t *conn4_map = &th_data->conn4_map[idx];
         uint32_t *cnt = &th_data->conn4_map_cnt[idx];
-        dp_rate_limter_t *rl = &th_data->conn4_rl;
+        dp_rate_limiter_t *rl = &th_data->conn4_rl;
 
         conn_node_t *n = rcu_map_lookup(conn4_map, &key);
         if (n != NULL) {

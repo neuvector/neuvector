@@ -238,9 +238,9 @@ const (
 	ReqIgnored
 )
 
-var admRuleTypeOptions map[string]*api.RESTAdmCatOptions           // key is rules type, like "deny", "exception"
-var admK8sDenyRuleOptions map[string]*api.RESTAdmissionRuleOption  // key is criterion name
-var admK8sExcptRuleOptions map[string]*api.RESTAdmissionRuleOption // key is criterion name
+var admRuleTypeOptions map[string]*api.RESTAdmCatOptions            // key is rules type, like "deny", "exception"
+var admK8sDenyRuleOptions map[string]*api.RESTAdmissionRuleOption   // key is criterion name
+var admK8sExceptRuleOptions map[string]*api.RESTAdmissionRuleOption // key is criterion name
 
 var allSetOps = []string{share.CriteriaOpContainsAll, share.CriteriaOpContainsAny, share.CriteriaOpNotContainsAny, share.CriteriaOpContainsOtherThan}
 var setOps1 = []string{share.CriteriaOpContainsAny, share.CriteriaOpNotContainsAny}
@@ -529,8 +529,8 @@ func getAdmK8sDenyRuleOptions() map[string]*api.RESTAdmissionRuleOption {
 }
 
 func getAdmK8sExceptRuleOptions() map[string]*api.RESTAdmissionRuleOption { // for allow rules
-	if admK8sExcptRuleOptions == nil {
-		admK8sExcptRuleOptions = map[string]*api.RESTAdmissionRuleOption{
+	if admK8sExceptRuleOptions == nil {
+		admK8sExceptRuleOptions = map[string]*api.RESTAdmissionRuleOption{
 			share.CriteriaKeyImage: {
 				Name:     share.CriteriaKeyImage,
 				Ops:      setOps1,
@@ -677,7 +677,7 @@ func getAdmK8sExceptRuleOptions() map[string]*api.RESTAdmissionRuleOption { // f
 			},
 		}
 	}
-	return admK8sExcptRuleOptions
+	return admK8sExceptRuleOptions
 }
 
 func GetAdmRuleTypeOptions(ruleType string) *api.RESTAdmCatOptions {

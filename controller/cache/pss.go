@@ -9,8 +9,8 @@ import (
 
 var baselinePolicyConditions []PolicyCondition = []PolicyCondition{
 	{sharesHostNamespace, "Sets HostNetwork, HostPID, or HostIPC to true."},
-	{allowsPrivelegedContainers, "Allows privileged container(s)."},
-	{exceedsBaselineCapabilites, "Exceeds baseline safe set of Linux capabilities."},
+	{allowsPrivilegedContainers, "Allows privileged container(s)."},
+	{exceedsBaselineCapabilities, "Exceeds baseline safe set of Linux capabilities."},
 	{hasHostPathVolumes, "Uses hostpath volume(s)."},
 	{usesHostPorts, "Uses hostPort(s)."},
 	{usesIllegalAppArmorProfile, "Uses disallowed AppArmor profile."},
@@ -22,7 +22,7 @@ var baselinePolicyConditions []PolicyCondition = []PolicyCondition{
 
 var restrictedConditions []PolicyCondition = []PolicyCondition{
 	{usesIllegalVolumeTypes, "Uses illegal volume type."},
-	{allowsPrivelegeEscalation, "Allows privilege escalation and/or has SYS_ADMIN capability."},
+	{allowsPrivilegeEscalation, "Allows privilege escalation and/or has SYS_ADMIN capability."},
 	{allowsRootUsers, "Allows running as root user."},
 	{doesNotSetLegalSeccompProfile, "Does not explicitly set allowed seccomp profile."},
 	{exceedsRestrictedCapabilities, "Exceeds restricted safe set of Linux capabilities."},
@@ -44,12 +44,12 @@ func sharesHostNamespace(c *nvsysadmission.AdmContainerInfo) bool {
 }
 
 // Baseline Policy - Privileged Containers
-func allowsPrivelegedContainers(c *nvsysadmission.AdmContainerInfo) bool {
+func allowsPrivilegedContainers(c *nvsysadmission.AdmContainerInfo) bool {
 	return c.Privileged
 }
 
 // Baseline Policy - Capabilities
-func exceedsBaselineCapabilites(c *nvsysadmission.AdmContainerInfo) bool {
+func exceedsBaselineCapabilities(c *nvsysadmission.AdmContainerInfo) bool {
 	baselineCapabilities := map[string]bool{
 		"AUDIT_WRITE":      true,
 		"CHOWN":            true,
@@ -206,7 +206,7 @@ func usesIllegalVolumeTypes(c *nvsysadmission.AdmContainerInfo) bool {
 }
 
 // Restricted Policy - Privilege Escalation
-func allowsPrivelegeEscalation(c *nvsysadmission.AdmContainerInfo) bool {
+func allowsPrivilegeEscalation(c *nvsysadmission.AdmContainerInfo) bool {
 	return c.AllowPrivilegeEscalation
 }
 

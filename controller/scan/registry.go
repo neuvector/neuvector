@@ -46,7 +46,7 @@ type pollContext struct {
 	cancel context.CancelFunc
 }
 
-// This structure is derived from image summary and scan report. Mostly used for admisssion control
+// This structure is derived from image summary and scan report. Mostly used for admission control
 type imageInfoCache struct {
 	criticalVuls                   int
 	highVuls                       int
@@ -90,7 +90,7 @@ var repoFedScanRegistry *Registry
 var regMap map[string]*Registry = make(map[string]*Registry)
 var regMux sync.RWMutex
 
-// aquire regLock first, and then stateLock
+// acquire regLock first, and then stateLock
 func regLock() {
 	smd.mutexLog.WithFields(log.Fields{"goroutine": utils.GetGID()}).Debug("Acquire ...")
 	regMux.Lock()
@@ -208,7 +208,7 @@ func RegistryConfigHandler(nType cluster.ClusterNotifyType, key string, value []
 
 	name := share.CLUSKeyNthToken(key, 3)
 
-	// decide it is a full functioning registry or just a fed registry deployed to managed cluster for refernece only
+	// decide it is a full functioning registry or just a fed registry deployed to managed cluster for reference only
 	// (fed registry on master clster is also full functioning registry)
 	isFullFuncReg := !strings.HasPrefix(name, api.FederalGroupPrefix) || smd.fedRole == api.FedRoleMaster
 
@@ -578,7 +578,7 @@ func RegistryImageStateUpdate(name, id string, sum *share.CLUSRegistryImageSumma
 
 			err = db.PopulateAssetVul(dbAssetVul)
 			if err != nil {
-				log.WithError(err).Error("Failed to poulate asset to db")
+				log.WithError(err).Error("Failed to populate asset to db")
 			}
 			report.Vuls = nil
 			report.Modules = nil
@@ -820,7 +820,7 @@ func (rs *Registry) getScanImages(sctx *scanContext, drv registryDriver, dryrun 
 			filter.Org = "library"
 		}
 		var filteredRepos []*share.CLUSImage
-		// Only filter image 'org' by registry creater domains for Openshift registry
+		// Only filter image 'org' by registry creator domains for Openshift registry
 		if rs.config.Type == share.RegistryTypeOpenShift {
 			filteredRepos, err = filterRepos(repos, filter, rs.config.CreaterDomains, limit)
 		} else {

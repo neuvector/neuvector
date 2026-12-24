@@ -6,7 +6,7 @@
 
 extern void dpi_dlp_add_candidate(dpi_packet_t *p, dpi_sig_t *sig, bool nc);
 
-#define DFA_LONGEST_USEFULL_PATTERN 16
+#define DFA_LONGEST_USEFUL_PATTERN 16
 
 static dpi_hyperscan_pm_t *dpi_hs_create()
 {
@@ -19,7 +19,7 @@ static dpi_hyperscan_pm_t *dpi_hs_create()
     pm->hs_patterns_cap = INITIAL_PATTERN_ARRAY_ALLOC_SIZE;
     pm->hs_patterns = calloc(1, sizeof(dpi_hyperscan_pattern_t) * pm->hs_patterns_cap);
     if (!pm->hs_patterns) {
-        DEBUG_LOG(DBG_DETECT, NULL, "Unable to allocate memory for hyperscan pattern match sigature!\n");
+        DEBUG_LOG(DBG_DETECT, NULL, "Unable to allocate memory for hyperscan pattern match signature!\n");
         free(pm);
         return NULL;
     } 

@@ -404,7 +404,7 @@ func group_profile_loop() {
 	}
 }
 
-// ///// calcualting the runtime profiles
+// ///// calculating the runtime profiles
 func procMemberChanges(members utils.Set) {
 	log.WithFields(log.Fields{"count": members.Cardinality()}).Debug("GRP:")
 	for cid := range members.Iter() {
@@ -1004,7 +1004,7 @@ func ObtainGroupFilePolicies(id string) (*share.CLUSFileMonitorProfile, *share.C
 // Thus, better to use the emulatation of input vectors to find the rules
 // ///////////////////////////////////////////////////////////////////////////////
 // //// Estimate the rule from group name or service
-func cbEstimateDeniedProcessdByGroup(id, name, path string) (string, string) {
+func cbEstimateDeniedProcessByGroup(id, name, path string) (string, string) {
 	svcGroup, ok, _ := cbGetLearnedGroupName(id)
 	if !ok {
 		log.WithFields(log.Fields{"id": id}).Error("GRP: no svc")

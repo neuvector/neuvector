@@ -455,7 +455,7 @@ func handlerMethodNotAllowed(w http.ResponseWriter, r *http.Request) {
 
 // ---
 
-const MaxFilelds int = 8
+const MaxFields int = 8
 
 type restFieldFilter struct {
 	tag        string
@@ -537,7 +537,7 @@ func restParseQuery(r *http.Request) *restQuery {
 				rq.verbose = verbose
 			}
 		} else if strings.HasPrefix(key, api.FilterPrefix) && len(key) > 2 {
-			if len(rq.filters) >= MaxFilelds {
+			if len(rq.filters) >= MaxFields {
 				continue
 			}
 
@@ -568,7 +568,7 @@ func restParseQuery(r *http.Request) *restQuery {
 					})
 			}
 		} else if strings.HasPrefix(key, api.SortPrefix) {
-			if len(rq.sorts) >= MaxFilelds {
+			if len(rq.sorts) >= MaxFields {
 				continue
 			}
 
@@ -1125,7 +1125,7 @@ func isNamePathValid(name string) bool {
 }
 
 func isDomainNameValid(name string) bool {
-	// k8s namesapce naming rule: a DNS-1123 label must consist of lower case alphanumeric characters or '-', and must start and end with an alphanumeric character (e.g. 'my-name',  or '123-abc')
+	// k8s namespace naming rule: a DNS-1123 label must consist of lower case alphanumeric characters or '-', and must start and end with an alphanumeric character (e.g. 'my-name',  or '123-abc')
 	// plus, we support * at the end of namespace configuration for regex matching
 	valid, err := regexp.MatchString(`^[a-z0-9]+[-a-z0-9\*]*[\*a-z0-9]$`, name)
 	if err != nil {
@@ -1936,8 +1936,8 @@ func StartRESTServer(isNewCluster, isLead bool, maxConcurrentRepoScanTasks, scan
 	r.GET("/v1/custom_check/:group", handlerCustomCheckShow)
 	r.GET("/v1/custom_check", handlerCustomCheckList)
 	r.PATCH("/v1/custom_check/:group", handlerCustomCheckConfig)
-	r.GET("/v1/compliance/available_filter", handlerGetAvaiableComplianceFilter) // Skip API document, use internally
-	r.GET("/v1/compliance/profile", handlerComplianceProfileList)                // Only default is accepted, so not POST/DELETE
+	r.GET("/v1/compliance/available_filter", handlerGetAvailableComplianceFilter) // Skip API document, use internally
+	r.GET("/v1/compliance/profile", handlerComplianceProfileList)                 // Only default is accepted, so not POST/DELETE
 	r.GET("/v1/compliance/profile/:name", handlerComplianceProfileShow)
 	r.PATCH("/v1/compliance/profile/:name", handlerComplianceProfileConfig)
 	r.PATCH("/v1/compliance/profile/:name/entry/:check", handlerComplianceProfileEntryConfig)
@@ -2156,7 +2156,7 @@ func startFedRestServer(fedPingInterval uint32) {
 	} else {
 		_fedPingTimer.Stop()
 	}
-	// listening OS shutdown singal
+	// listening OS shutdown signal
 	osSignalChan := make(chan os.Signal, 1)
 	signal.Notify(osSignalChan, syscall.SIGINT, syscall.SIGTERM)
 
@@ -2282,7 +2282,7 @@ func StartStopFedPingPoll(cmd, interval uint32, param1 interface{}) error {
 				if len(ibmsaChan) < _findingCacheSize {
 					ibmsaChan <- *f
 				} else {
-					log.WithFields(log.Fields{"len": len(ibmsaChan)}).Info("ibmsa chanel full")
+					log.WithFields(log.Fields{"len": len(ibmsaChan)}).Info("ibmsa channel full")
 				}
 			} else {
 				err = fmt.Errorf("wrong type")

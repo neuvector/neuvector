@@ -420,7 +420,7 @@ func (fsn *FileNotificationCtr) handleEvent(event fsnotify.Event) {
 		}
 	} else if (event.Op & (fsnotify.Chmod | fsnotify.Write)) != 0 {
 		if fi.Mode().IsRegular() {
-			// mLog.WithFields(log.Fields{"file": file, "op": event.Op}).Debug("FSN: file modfied")
+			// mLog.WithFields(log.Fields{"file": file, "op": event.Op}).Debug("FSN: file modified")
 			go fsn.updateFileInfo(index, file, path)
 		}
 	}
@@ -483,7 +483,7 @@ func (fsn *FileNotificationCtr) AddContainer(id, cPath, role string, pid int) (b
 
 	path := filepath.Join(hostRootMountPoint, cPath)
 	if path == hostRootMountPoint {
-		log.WithFields(log.Fields{"id": id, "cPath": cPath}).Error("FSN: invaild cPath")
+		log.WithFields(log.Fields{"id": id, "cPath": cPath}).Error("FSN: invalid cPath")
 		return false, nil
 	}
 

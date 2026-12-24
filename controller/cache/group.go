@@ -86,7 +86,7 @@ func authorizeGroup(cache *groupCache, acc *access.AccessControl) error {
 func authorizeService(cache *groupCache, acc *access.AccessControl) error {
 	if cache.group.CfgType != share.Learned || cache.group.Kind != share.GroupKindContainer {
 		if cache.group.CfgType == share.GroundCfg && strings.HasPrefix(cache.group.Name, api.LearnedGroupPrefix) {
-			log.WithFields(log.Fields{"GrandServie ": cache.group.Name}).Debug("Find service")
+			log.WithFields(log.Fields{"GrandService ": cache.group.Name}).Debug("Find service")
 		} else {
 			return common.ErrObjectNotFound
 		}
@@ -561,7 +561,7 @@ func groupConfigUpdate(nType cluster.ClusterNotifyType, key string, value []byte
 			scheduleIPPolicyCalculation(false)
 		} else if cache.members.Cardinality() > 0 {
 			// When a new workload joins and creates new group,
-			// need to triger policy recal fast so that the policy
+			// need to trigger policy recal fast so that the policy
 			// for the new workload can be quickly configured
 
 			//nodes has a member whose id is empty string
@@ -922,7 +922,7 @@ func createServiceIPGroup(r *resource.Service) *share.CLUSGroup {
 	if len(r.Selector) > 0 {
 		for k, v := range r.Selector {
 			// This criteria is just for information/flag purpose right now
-			// Cannot match to find the correponding workloads yet
+			// Cannot match to find the corresponding workloads yet
 			criteria = append(criteria, share.CLUSCriteriaEntry{
 				Key:   share.CriteriaKeyLabel,
 				Value: k + "=" + v,
