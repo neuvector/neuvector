@@ -65,6 +65,9 @@ type MockCluster struct {
 	// PutRegistryReportErr, when set, fails PutRegistryImageSummaryAndReport without storing anything.
 	PutRegistryReportErr error
 
+	// DeleteRegistryReportErr, when set, fails DeleteRegistryImageSummaryAndReport.
+	DeleteRegistryReportErr error
+
 	DeletePolicyRuleCount uint
 
 	FedMembership share.CLUSFedMembership
@@ -476,7 +479,7 @@ func (m *MockCluster) PutRegistryState(name string, state *share.CLUSRegistrySta
 }
 
 func (m *MockCluster) DeleteRegistryImageSummaryAndReport(name, id, fedRole string) error {
-	return nil
+	return m.DeleteRegistryReportErr
 }
 
 func (m *MockCluster) UpdateFedRulesRevision(ruleTypes []string) bool {
