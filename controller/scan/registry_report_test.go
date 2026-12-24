@@ -441,3 +441,64 @@ func TestHiddenResultKeepsSharedImageResults(t *testing.T) {
 	require.Equal(t, servedResult{}, serveResult(t, name, id, vpf))
 	require.Equal(t, visible, serveResult(t, common.RegistryRepoScanName, id, vpf))
 }
+
+// A partial scan takes the rest of its report from the previous one. If that one
+// can't be read, the image must not be Finished without its vulnerabilities.
+func TestRegistryPartialScanWithUnreadablePreviousReport(t *testing.T) {
+	vulnOnly := share.ScanTypeMap{Vulnerability: true}
+	signatureOnly := share.ScanTypeMap{Signature: true}
+	cases := []struct {
+		name            string
+		requested       share.ScanTypeMap
+		scanErr         share.ScanErrorCode
+		signatureDigest string
+		wantStatus      string
+		wantSignature   string
+		wantSaved       bool
+	}{
+		{
+			name: "signature only", requested: signatureOnly, signatureDigest: "sha256:sig",
+			wantStatus: api.ScanStatusFailed, wantSignature: api.ScanStatusFailed,
+		},
+		{
+			name: "failed vuln scan with a good signature scan", requested: share.ScanTypeMap{Vulnerability: true, Signature: true},
+			scanErr: share.ScanErrorCode_ScanErrNetwork, signatureDigest: "sha256:sig",
+			wantStatus: api.ScanStatusFailed, wantSignature: api.ScanStatusFailed,
+		},
+		{
+			// The vulnerabilities are new; only the signature has to be redone.
+			name: "vuln only, signed image", requested: vulnOnly, signatureDigest: "sha256:sig",
+			wantStatus: api.ScanStatusFinished, wantSignature: api.ScanStatusFailed, wantSaved: true,
+		},
+		{
+			name: "vuln only, unsigned image", requested: vulnOnly,
+			wantStatus: api.ScanStatusFinished, wantSignature: api.ScanStatusFinished, wantSaved: true,
+		},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			m, rs, id := setupReportSaveFailure(t)
+			m.PutRegistryReportErr = nil
+			m.GetScanReportErr = errors.New("chunk 1: key not found")
+			rs.summary[id].SignatureDigest = c.signatureDigest
+			rs.summary[id].SignatureStatus = api.ScanStatusFinished
+
+			rs.checkAndPutImageResult(newTestScanContext(), id, &share.ScanResult{
+				Error:              c.scanErr,
+				Namespace:          "new",
+				ScanTypesRequested: &c.requested,
+				SignatureInfo:      &share.ScanSignatureInfo{},
+			}, scheduler.TaskActionDone)
+
+			stored := m.ScanSums[share.CLUSRegistryImageStateKey("reg", id)]
+			require.NotNil(t, stored)
+			require.Equal(t, c.wantStatus, stored.Status)
+			require.Equal(t, c.wantSignature, stored.SignatureStatus)
+			wantReport := "previous"
+			if c.wantSaved {
+				wantReport = "new"
+			}
+			require.Equal(t, wantReport, m.ScanRpts[share.CLUSRegistryImageDataKey("reg", id)].Namespace)
+		})
+	}
+}

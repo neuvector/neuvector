@@ -271,7 +271,8 @@ func readReportChunks(prefix string, count int) ([]byte, error) {
 	for i := 0; i < count; i++ {
 		value, err := kvGet(prefix + strconv.Itoa(i))
 		if err != nil {
-			return nil, fmt.Errorf("%w: chunk %d: %w", errReportRead, i, err)
+			// %v: a missing chunk must not look like a missing report.
+			return nil, fmt.Errorf("%w: chunk %d: %v", errReportRead, i, err)
 		}
 		combined.Write(value)
 	}

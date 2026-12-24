@@ -169,6 +169,7 @@ type ClusterHelper interface {
 	// Expected outcome: The scanner and its revision number or an error if retrieval fails.
 	GetScannerRev(id string) (*share.CLUSScanner, uint64, error)
 	GetScanReport(key string) *share.CLUSScanReport
+	ReadScanReport(key string) (*share.CLUSScanReport, error)
 	GetScanState(key string) *share.CLUSScanState
 
 	GetAllComplianceProfiles(acc *access.AccessControl) []*share.CLUSComplianceProfile
@@ -2762,44 +2763,58 @@ func (m clusterHelper) GetScanState(key string) *share.CLUSScanState {
 }
 
 func (m clusterHelper) GetScanReport(key string) *share.CLUSScanReport {
+	report, err := m.ReadScanReport(key)
+	if err != nil {
+		log.WithFields(log.Fields{"key": key, "error": err}).Warn("failed to get scan report")
+	}
+	return report
+}
+
+// ReadScanReport returns the report stored at key, or nil without an error if
+// there is none.
+func (m clusterHelper) ReadScanReport(key string) (*share.CLUSScanReport, error) {
 	// Resolve the report via getReport, which handles both layouts: a single gzip
 	// value, and a pointer to chunks. Chunks hold raw gzipped bytes (scan-data keys
 	// are not auto-unzipped by m.get).
 	value, err := getReport(key)
-	if err != nil {
-		log.WithError(err).Warn("failed to get scan report")
+	if errors.Is(err, cluster.ErrKeyNotFound) {
+		return nil, nil
+	} else if err != nil {
+		return nil, err
 	}
-	if len(value) > 0 {
-		if uzb := utils.GunzipBytes(value); uzb != nil {
-			var report share.CLUSScanReport
+	if len(value) == 0 {
+		return nil, nil
+	}
+	uzb := utils.GunzipBytes(value)
+	if uzb == nil {
+		return nil, errors.New("failed to decompress scan report")
+	}
 
-			{
-				buf := bytes.NewBuffer(uzb)
-				dec := gob.NewDecoder(buf)
-				if err := dec.Decode(&report); err == nil {
-					return &report
-				}
-			}
+	var report share.CLUSScanReport
 
-			if err := nvJsonUnmarshal(key, uzb, &report); err != nil {
-				log.WithError(err).Warn("Failed to unmarshal scan report")
-			} else {
-				log.WithFields(log.Fields{"key": key}).Debug("Convert json scan report")
-				var buf bytes.Buffer
-				enc := gob.NewEncoder(&buf)
-				if err := enc.Encode(&report); err != nil {
-					log.WithError(err).Warn("Failed to encode scan report for migration")
-				} else {
-					zb := utils.GzipBytes(buf.Bytes())
-					if err := cluster.PutQuiet(key, zb); err != nil {
-						log.WithError(err).Warn("Failed to store migrated scan report")
-					}
-				}
-				return &report
-			}
+	{
+		buf := bytes.NewBuffer(uzb)
+		dec := gob.NewDecoder(buf)
+		if err := dec.Decode(&report); err == nil {
+			return &report, nil
 		}
 	}
-	return nil
+
+	if err := nvJsonUnmarshal(key, uzb, &report); err != nil {
+		return nil, fmt.Errorf("failed to unmarshal scan report: %w", err)
+	}
+	log.WithFields(log.Fields{"key": key}).Debug("Convert json scan report")
+	var buf bytes.Buffer
+	enc := gob.NewEncoder(&buf)
+	if err := enc.Encode(&report); err != nil {
+		log.WithError(err).Warn("Failed to encode scan report for migration")
+	} else {
+		zb := utils.GzipBytes(buf.Bytes())
+		if err := cluster.PutQuiet(key, zb); err != nil {
+			log.WithError(err).Warn("Failed to store migrated scan report")
+		}
+	}
+	return &report, nil
 }
 
 func (m clusterHelper) GetAllFileMonitorProfile() map[string]*share.CLUSFileMonitorProfile {

@@ -1038,10 +1038,11 @@ func (rs *Registry) checkAndPutImageResult(sctx *scanContext, id string, result 
 
 		scanReportKey := share.CLUSRegistryImageDataKey(rs.config.Name, id)
 		var previousReport *share.CLUSScanReport
+		var previousErr error
 		if !vulnResultUpdated || !signatureResultUpdated {
 			// we only have partial results, we'll need to fetch the previous scan result
 			// in order to merge the new partial scan results into it
-			previousReport = clusHelper.GetScanReport(scanReportKey)
+			previousReport, previousErr = clusHelper.ReadScanReport(scanReportKey)
 
 			// possible if image has never been vuln scanned
 			if previousReport == nil {
@@ -1070,7 +1071,24 @@ func (rs *Registry) checkAndPutImageResult(sctx *scanContext, id string, result 
 			report.SignatureInfo = previousReport.SignatureInfo
 		}
 
-		if vulnResultUpdated || signatureResultUpdated {
+		// A previous report that can't be read must not be replaced by empty
+		// results: mark what can't be carried over, so it is scanned again.
+		if previousErr != nil {
+			smd.scanLog.WithFields(log.Fields{"err": previousErr}).Error("failed to read the previous scan report")
+			if !vulnResultUpdated {
+				// The vulnerabilities would be lost, so nothing is saved.
+				if result.ScanTypesRequested.Signature {
+					sum.SignatureStatus = api.ScanStatusFailed
+				}
+				if !result.ScanTypesRequested.Vulnerability {
+					sum.Status = api.ScanStatusFailed
+				}
+			} else if sum.SignatureDigest != "" {
+				sum.SignatureStatus = api.ScanStatusFailed
+			}
+		}
+
+		if vulnResultUpdated || (signatureResultUpdated && previousErr == nil) {
 			// If the save fails, the stored report may be the new or the previous
 			// one, so the image must not stay Finished. The KV helper writes the
 			// failed summary unless another save changed the summary meanwhile.

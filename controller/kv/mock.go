@@ -65,6 +65,9 @@ type MockCluster struct {
 	// PutRegistryReportErr, when set, fails PutRegistryImageSummaryAndReport without storing anything.
 	PutRegistryReportErr error
 
+	// GetScanReportErr, when set, makes every scan report unreadable.
+	GetScanReportErr error
+
 	// DeleteRegistryReportErr, when set, fails DeleteRegistryImageSummaryAndReport.
 	DeleteRegistryReportErr error
 
@@ -697,7 +700,17 @@ func (m *MockCluster) PutRegistryImageSummaryAndReport(name, id, fedRole string,
 	return nil
 }
 
+func (m *MockCluster) ReadScanReport(key string) (*share.CLUSScanReport, error) {
+	if m.GetScanReportErr != nil {
+		return nil, m.GetScanReportErr
+	}
+	return m.GetScanReport(key), nil
+}
+
 func (m *MockCluster) GetScanReport(key string) *share.CLUSScanReport {
+	if m.GetScanReportErr != nil {
+		return nil
+	}
 	if rpt, ok := m.ScanRpts[key]; ok {
 		// Return a copy, like decoding from KV: callers clear fields they consumed.
 		c := *rpt

@@ -707,3 +707,33 @@ func TestPutSummaryAndReportFailedWriteIsFenced(t *testing.T) {
 		})
 	}
 }
+
+// A missing report and one that can't be read are different: a partial scan
+// merges into the first, and must not treat the second as empty.
+func TestReadScanReport(t *testing.T) {
+	const key = "scan/data/report"
+	m := clusterHelper{}
+
+	t.Run("missing", func(t *testing.T) {
+		withMemKV(t, 1024)
+		report, err := m.ReadScanReport(key)
+		require.NoError(t, err)
+		require.Nil(t, report)
+	})
+
+	unreadable := map[string][]byte{
+		"missing chunk": []byte(`{"g":"1700000000-gen","n":1}`),
+		"bad pointer":   []byte("junk"),
+		"bad gzip":      {0x1f, 0x8b, 0x00},
+		"bad content":   utils.GzipBytes([]byte("junk")),
+	}
+	for name, value := range unreadable {
+		t.Run(name, func(t *testing.T) {
+			store := withMemKV(t, 1024)
+			store[key] = value
+			report, err := m.ReadScanReport(key)
+			require.Error(t, err)
+			require.Nil(t, report)
+		})
+	}
+}
