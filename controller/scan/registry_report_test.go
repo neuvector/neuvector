@@ -302,6 +302,22 @@ func TestRegistryResultsHiddenUntilSaved(t *testing.T) {
 	}
 }
 
+// gRPC submissions reach StoreRepoScanResult without the REST handler's check.
+// An image ID like "<id>/<generation>/0" would overwrite a chunk of another
+// image's report.
+func TestRepoScanStoreRejectsInvalidImageID(t *testing.T) {
+	for _, id := range []string{"", "img1/1700000000-0000000000000000/0"} {
+		t.Run(id, func(t *testing.T) {
+			m := setupRepoScanStore(t)
+			result := sr1
+			result.ImageID = id
+			require.Error(t, smd.StoreRepoScanResult(&result))
+			require.Empty(t, m.ScanRpts, "nothing may be written")
+			require.Empty(t, m.ScanSums, "nothing may be written")
+		})
+	}
+}
+
 func TestRepoScanStoreKeepsNewerCachedSummary(t *testing.T) {
 	setupRepoScanStore(t)
 

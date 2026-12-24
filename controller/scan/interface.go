@@ -325,6 +325,13 @@ func (m *scanMethod) StoreRepoScanResult(result *share.ScanResult) error {
 	// image does have the registry, the registry value in the admission control webhook call
 	// need to match.
 
+	// The image ID is one segment of the KV keys, and report chunks are stored
+	// below "<id>/". The REST handler checks it too, but gRPC submissions come
+	// here directly.
+	if result.ImageID == "" || strings.Contains(result.ImageID, "/") {
+		return fmt.Errorf("invalid image ID %q", result.ImageID)
+	}
+
 	rs := repoScanRegistry
 
 	// Submissions can reach any controller. The report and summary are separate
