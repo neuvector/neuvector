@@ -35,7 +35,7 @@ func TestFedScanReportSkipsNilResults(t *testing.T) {
 	sum := &share.CLUSRegistryImageSummary{Status: api.ScanStatusFinished}
 	rpt := &share.CLUSScanReport{}
 	hashes := make(map[string]map[string]string)
-	updated, _, _ := workFedScanData(hashes, fedScanResp(map[string]*api.RESTFedImageScanResult{
+	updated, _, _, _ := workFedScanData(hashes, fedScanResp(map[string]*api.RESTFedImageScanResult{
 		"nil-result":  nil,
 		"nil-report":  {Hash: "h1", Summary: sum},
 		"nil-summary": {Hash: "h2", Report: rpt},
@@ -56,7 +56,7 @@ func TestFedScanReportFailedWriteKeepsHashUnset(t *testing.T) {
 	clusHelper = &mockCluster
 
 	hashes := make(map[string]map[string]string)
-	updated, _, _ := workFedScanData(hashes, fedScanResp(map[string]*api.RESTFedImageScanResult{
+	updated, _, _, _ := workFedScanData(hashes, fedScanResp(map[string]*api.RESTFedImageScanResult{
 		"img1": {Hash: "h1", Summary: &share.CLUSRegistryImageSummary{}, Report: &share.CLUSScanReport{}},
 	}), utils.NewSet())
 
@@ -225,4 +225,23 @@ func TestRepoScanSubmitRejectsImageIDWithSlash(t *testing.T) {
 	require.NoError(t, err)
 	w := restCall("POST", "/v1/scan/result/repository", body, api.UserRoleAdmin)
 	require.Equal(t, http.StatusBadRequest, w.status)
+}
+
+// Nothing is applied without the lock, so the caller must not save the master's
+// revisions.
+func TestFedScanDataNotAppliedWithoutLock(t *testing.T) {
+	preTest()
+	defer postTest()
+
+	var mockCluster kv.MockCluster
+	mockCluster.Init(nil, nil)
+	mockCluster.AcquireLockErr = errors.New("lock timeout")
+	clusHelper = &mockCluster
+
+	_, _, _, err := workFedScanData(make(map[string]map[string]string), fedScanResp(map[string]*api.RESTFedImageScanResult{
+		"img1": {Hash: "h1", Summary: &share.CLUSRegistryImageSummary{}, Report: &share.CLUSScanReport{}},
+	}), utils.NewSet())
+
+	require.ErrorIs(t, err, mockCluster.AcquireLockErr)
+	require.Empty(t, mockCluster.ScanSums)
 }

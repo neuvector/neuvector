@@ -2900,7 +2900,8 @@ func workFedRules(fedSettings *api.RESTFedRulesSettings, fedRevs map[string]uint
 // only called by managed clusters.
 // cachedScanResultHash is updated & referenced by the following loops in the same polling session
 // failedRegs collects the fed registry/repo with an image that couldn't be written locally
-func workFedScanData(cachedScanResultHash map[string]map[string]string, respTo *api.RESTPollFedScanDataResp, failedRegs utils.Set) (uint32, uint32, uint32) {
+// An error means that nothing in respTo was applied.
+func workFedScanData(cachedScanResultHash map[string]map[string]string, respTo *api.RESTPollFedScanDataResp, failedRegs utils.Set) (uint32, uint32, uint32, error) {
 
 	var updated uint32
 	var deleted uint32
@@ -2908,7 +2909,7 @@ func workFedScanData(cachedScanResultHash map[string]map[string]string, respTo *
 	var err error
 	var lock cluster.LockInterface
 	if lock, err = lockClusKey(nil, share.CLUSLockFedScanDataKey); err != nil {
-		return updated, deleted, delRegs
+		return updated, deleted, delRegs, err
 	}
 	defer clusHelper.ReleaseLock(lock)
 
@@ -2989,7 +2990,7 @@ func workFedScanData(cachedScanResultHash map[string]map[string]string, respTo *
 		delete(cachedScanResultHash, regName)
 	}
 
-	return updated, deleted, delRegs
+	return updated, deleted, delRegs, nil
 }
 
 // fedScanRevsToSave returns the scan data revisions a managed cluster saves after
@@ -3344,7 +3345,10 @@ func pollFedScanData(cachedRegConfigRev *uint64, cachedScanResultHash map[string
 					for _, regName := range respTo.ScanResultData.UpToDateRegs {
 						upToDateRegs.Add(regName)
 					}
-					updated, deleted, delRegs = workFedScanData(cachedScanResultHash, &respTo, failedRegs)
+					if updated, deleted, delRegs, err = workFedScanData(cachedScanResultHash, &respTo, failedRegs); err != nil {
+						// end this polling session without saving the master's revisions
+						return 0, updated, deleted, delRegs, true
+					}
 					if respTo.HasMoreScanResult {
 						// this is not the last request in this polling session yet
 						throttleTime = respTo.ThrottleTime
