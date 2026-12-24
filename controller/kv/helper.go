@@ -2442,10 +2442,19 @@ func (m clusterHelper) putRegistryImageSummaryAndReportOnce(dataKey, stateKey st
 		return err
 	}
 	if err := kvPutRev(stateKey, vSum, rev); err != nil {
-		if errors.Is(err, cluster.ErrPutCAS) {
+		if !errors.Is(err, cluster.ErrPutCAS) {
+			return err
+		}
+		// cluster.PutRev retries a put whose response was lost, and the retry
+		// conflicts with the put that committed. The save succeeded if the
+		// summary holds what it wrote.
+		cur, _, rerr := kvGetRev(stateKey)
+		if rerr != nil && !errors.Is(rerr, cluster.ErrKeyNotFound) {
+			return rerr
+		}
+		if !bytes.Equal(cur, vSum) {
 			return ErrScanReportSuperseded
 		}
-		return err
 	}
 	return nil
 }

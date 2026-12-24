@@ -267,6 +267,28 @@ func TestPutSummaryAndReportStopsWhenAnotherSaveReplacesSummary(t *testing.T) {
 	}
 }
 
+// The same lost response on the final summary write: the save committed, so it
+// must succeed rather than report that another save replaced the summary.
+func TestPutSummaryAndReportFinalSummaryWithLostResponse(t *testing.T) {
+	store := withMemKV(t, 1<<20)
+	sleeps := recordSleeps(t)
+	stateKey := share.CLUSRegistryImageStateKey(testRegName, testImageID)
+
+	memPutRev := kvPutRev
+	kvPutRev = func(key string, value []byte, rev uint64) error {
+		if key == stateKey && summaryStatus(t, value) == "finished" {
+			require.NoError(t, memPutRev(key, value, rev))
+			return cluster.ErrPutCAS
+		}
+		return memPutRev(key, value, rev)
+	}
+
+	sum, report := testSummaryAndReport()
+	require.NoError(t, clusterHelper{}.PutRegistryImageSummaryAndReport(testRegName, testImageID, "", sum, report))
+	assert.Equal(t, "finished", summaryStatus(t, store[stateKey]))
+	assert.Empty(t, *sleeps)
+}
+
 // cluster.PutRev retries a put whose response was lost; the retry then fails the
 // check-and-set although the first put committed. The marker is ours, so the
 // save goes on.
