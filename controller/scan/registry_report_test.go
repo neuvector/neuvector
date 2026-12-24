@@ -9,11 +9,14 @@ import (
 	log "github.com/sirupsen/logrus"
 	"github.com/stretchr/testify/require"
 
+	"github.com/neuvector/neuvector/controller/access"
 	"github.com/neuvector/neuvector/controller/api"
 	"github.com/neuvector/neuvector/controller/common"
 	"github.com/neuvector/neuvector/controller/kv"
 	"github.com/neuvector/neuvector/controller/scheduler"
+	"github.com/neuvector/neuvector/db"
 	"github.com/neuvector/neuvector/share"
+	scanUtils "github.com/neuvector/neuvector/share/scan"
 )
 
 func setupReportSaveFailure(t *testing.T) (*kv.MockCluster, *Registry, string) {
@@ -177,6 +180,124 @@ func TestRepoScanResubmitSameTag(t *testing.T) {
 			require.NotNil(t, stored)
 			require.Equal(t, api.ScanStatusFinished, stored.Status)
 			require.Equal(t, []share.CLUSImage{tag}, stored.Images)
+		})
+	}
+}
+
+// setupAssetDB creates the vulnerability asset database at its absolute path.
+// The local variant is relative to the working directory, where a connection
+// reopened after the test would create it. The database stays open for later
+// tests: package db can't close it.
+func setupAssetDB(t *testing.T) {
+	t.Helper()
+	require.NoError(t, db.CreateVulAssetDb(false))
+}
+
+// testVPF returns a vulnerability profile filter that keeps every vulnerability.
+func testVPF() scanUtils.VPFInterface {
+	return scanUtils.MakeVulnerabilityProfileFilter(&api.RESTVulnerabilityProfile{})
+}
+
+// servedResult is what the readers return for one image.
+type servedResult struct {
+	SummaryCriticals int  // vulnerability count in the image list
+	ReportVuls       int  // vulnerabilities in the image report
+	LayerVuls        int  // vulnerabilities in the layers report
+	Listed           bool // listed by GetRegistryVulnerabilities
+	Benches          bool // listed by GetRegistryBenches
+	Asset            bool // row in the asset database
+}
+
+func serveResult(t *testing.T, name, id string, vpf scanUtils.VPFInterface) servedResult {
+	t.Helper()
+	acc := access.NewReaderAccessControl()
+	var got servedResult
+	for _, s := range smd.GetRegistryImageSummary(name, vpf, acc) {
+		if s.ImageID == id {
+			got.SummaryCriticals = s.CriticalVuls
+		}
+	}
+	rpt, err := smd.GetRegistryImageReport(name, id, vpf, "", nil, acc)
+	require.NoError(t, err)
+	got.ReportVuls = len(rpt.Vuls)
+	layers, err := smd.GetRegistryLayersReport(name, id, vpf, "", acc)
+	require.NoError(t, err)
+	for _, l := range layers.Layers {
+		got.LayerVuls += len(l.Vuls)
+	}
+	vmap, _, err := smd.GetRegistryVulnerabilities(name, vpf, "", acc)
+	require.NoError(t, err)
+	_, got.Listed = vmap[id]
+	cmap, _, err := smd.GetRegistryBenches(name, nil, acc)
+	require.NoError(t, err)
+	_, got.Benches = cmap[id]
+	_, err = db.GetAssetVulIDByAssetID(id)
+	got.Asset = err == nil
+	return got
+}
+
+// While an image is being saved, or after its save failed, the stored report
+// may be the previous scan's. None of it may be served until a save finishes.
+func TestRegistryResultsHiddenUntilSaved(t *testing.T) {
+	name, id := common.RegistryRepoScanName, sr1.ImageID
+	visible := servedResult{SummaryCriticals: 2, ReportVuls: 5, LayerVuls: 5, Listed: true, Benches: true, Asset: true}
+	hidden := servedResult{}
+
+	cases := []struct {
+		name string
+		// apply changes the image's state after a Finished result was applied.
+		apply func(sum *share.CLUSRegistryImageSummary, vpf scanUtils.VPFInterface)
+		want  servedResult
+	}{
+		{
+			name: "failed summary from KV",
+			apply: func(sum *share.CLUSRegistryImageSummary, vpf scanUtils.VPFInterface) {
+				failed := *sum
+				failed.Status = api.ScanStatusFailed
+				RegistryImageStateUpdate(name, id, &failed, true, vpf)
+			},
+			want: hidden,
+		},
+		{
+			name: "scanning summary from KV",
+			apply: func(sum *share.CLUSRegistryImageSummary, vpf scanUtils.VPFInterface) {
+				scanning := *sum
+				scanning.Status = api.ScanStatusScanning
+				RegistryImageStateUpdate(name, id, &scanning, true, vpf)
+			},
+			want: hidden,
+		},
+		{
+			// The scanner marks its cached summary Failed before the watcher
+			// applies the stored one; the asset row goes when the watcher runs.
+			name: "failed before the watcher runs",
+			apply: func(*share.CLUSRegistryImageSummary, scanUtils.VPFInterface) {
+				repoScanRegistry.summary[id].Status = api.ScanStatusFailed
+			},
+			want: servedResult{Asset: true},
+		},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			m := setupRepoScanStore(t)
+			setupAssetDB(t)
+			vpf := testVPF()
+
+			result := sr1
+			result.Layers = []*share.ScanLayerResult{{Digest: "sha256:1", Vuls: sr1.Vuls}}
+			require.NoError(t, smd.StoreRepoScanResult(&result))
+			sum := m.ScanSums[share.CLUSRegistryImageStateKey(name, id)]
+			RegistryImageStateUpdate(name, id, sum, true, vpf)
+			require.Equal(t, visible, serveResult(t, name, id, vpf))
+
+			c.apply(sum, vpf)
+			require.Equal(t, c.want, serveResult(t, name, id, vpf))
+
+			// A save that finishes makes the results visible again.
+			finished := *sum
+			finished.Status = api.ScanStatusFinished
+			RegistryImageStateUpdate(name, id, &finished, true, vpf)
+			require.Equal(t, visible, serveResult(t, name, id, vpf))
 		})
 	}
 }

@@ -684,7 +684,9 @@ func (m *MockCluster) PutRegistryImageSummaryAndReport(name, id, fedRole string,
 
 func (m *MockCluster) GetScanReport(key string) *share.CLUSScanReport {
 	if rpt, ok := m.ScanRpts[key]; ok {
-		return rpt
+		// Return a copy, like decoding from KV: callers clear fields they consumed.
+		c := *rpt
+		return &c
 	} else {
 		return nil
 	}

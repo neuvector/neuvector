@@ -601,6 +601,12 @@ func RegistryImageStateUpdate(name, id string, sum *share.CLUSRegistryImageSumma
 
 		if c != nil {
 			rs.cache[id] = c
+		} else if _, exist := rs.cache[id]; exist && resultHidden(sum) {
+			// The stored report may be the previous scan's: stop serving it.
+			delete(rs.cache, id)
+			if err := db.DeleteAssetByID(db.AssetImage, id); err != nil {
+				log.WithFields(log.Fields{"err": err, "id": id}).Error("Delete asset in db failed.")
+			}
 		}
 	} else if sum, ok := rs.summary[id]; ok {
 		for _, image := range sum.Images {

@@ -270,6 +270,13 @@ func GetScannedImageSummary(reqImgRegistry utils.Set, reqImgRepo, reqImgTag stri
 	return list
 }
 
+// resultHidden reports whether an image's scan results must not be served: it
+// is being scanned or saved, or its last save failed, so the stored report may
+// be the previous scan's.
+func resultHidden(sum *share.CLUSRegistryImageSummary) bool {
+	return sum.Status == api.ScanStatusScanning || sum.Status == api.ScanStatusFailed
+}
+
 // cache can be nil !!
 func image2RESTSummary(rs *Registry, id string, sum *share.CLUSRegistryImageSummary, cache *imageInfoCache, vpf scanUtils.VPFInterface) *api.RESTRegistryImageSummary {
 	s := &api.RESTRegistryImageSummary{
@@ -291,7 +298,7 @@ func image2RESTSummary(rs *Registry, id string, sum *share.CLUSRegistryImageSumm
 		s.Result = scanUtils.ScanErrorToStr(sum.Result)
 		s.Size = sum.Size
 		s.Author = sum.Author
-		if cache != nil {
+		if cache != nil && !resultHidden(sum) {
 			refreshScanCache(rs, id, sum, cache, vpf)
 			s.CriticalVuls = cache.criticalVuls
 			s.HighVuls = cache.highVuls
@@ -489,7 +496,7 @@ func (m *scanMethod) GetRegistryVulnerabilities(name string, vpf scanUtils.VPFIn
 	if acc.HasGlobalPermissions(share.PERM_REG_SCAN, 0) {
 		// To avoid authorize for every image - run faster.
 		for id, c := range rs.cache {
-			if sum, ok := rs.summary[id]; ok {
+			if sum, ok := rs.summary[id]; ok && !resultHidden(sum) {
 				refreshScanCache(rs, id, sum, c, vpf)
 
 				reportVuls, err := db.GetVulnerability(id)
@@ -503,7 +510,7 @@ func (m *scanMethod) GetRegistryVulnerabilities(name string, vpf scanUtils.VPFIn
 		}
 	} else {
 		for id, c := range rs.cache {
-			if sum, ok := rs.summary[id]; ok {
+			if sum, ok := rs.summary[id]; ok && !resultHidden(sum) {
 				if acc.Authorize(sum, func(s string) share.AccessObject { return rs.config }) {
 					refreshScanCache(rs, id, sum, c, vpf)
 
@@ -546,14 +553,14 @@ func (m *scanMethod) GetRegistryBenches(name string, tagMap map[string][]string,
 	if acc.HasGlobalPermissions(share.PERM_REG_SCAN, 0) {
 		// To avoid authorize for every image - run faster.
 		for id, c := range rs.cache {
-			if sum, ok := rs.summary[id]; ok {
+			if sum, ok := rs.summary[id]; ok && !resultHidden(sum) {
 				cmap[id] = scanUtils.ImageBench2REST(c.cmds, c.secrets, c.setIDPerm, tagMap)
 				nmap[id] = images2IDNames(rs, sum)
 			}
 		}
 	} else {
 		for id, c := range rs.cache {
-			if sum, ok := rs.summary[id]; ok {
+			if sum, ok := rs.summary[id]; ok && !resultHidden(sum) {
 				if acc.Authorize(sum, func(s string) share.AccessObject { return rs.config }) {
 					cmap[id] = scanUtils.ImageBench2REST(c.cmds, c.secrets, c.setIDPerm, tagMap)
 					nmap[id] = images2IDNames(rs, sum)
@@ -631,7 +638,7 @@ func (m *scanMethod) GetRegistryImageReport(name, id string, vpf scanUtils.VPFIn
 	var rrpt api.RESTScanReport
 	rrpt.OSScanStatus = sum.OSScanStatus.String()
 
-	if vpf != nil {
+	if vpf != nil && !resultHidden(sum) {
 		if c, ok := rs.cache[id]; ok {
 			rrpt.Envs = c.envs
 			rrpt.Labels = c.labels
@@ -708,6 +715,9 @@ func (m *scanMethod) GetRegistryLayersReport(name, id string, vpf scanUtils.VPFI
 		return nil, common.ErrObjectAccessDenied
 	}
 
+	if resultHidden(sum) {
+		return &api.RESTScanLayersReport{Layers: []*api.RESTScanLayer{}}, nil
+	}
 	key := share.CLUSRegistryImageDataKey(name, id)
 	if report := clusHelper.GetScanReport(key); report == nil {
 		return nil, common.ErrObjectNotFound
