@@ -2380,10 +2380,15 @@ var reportSaveBackoff = []time.Duration{time.Second, 2 * time.Second}
 // reportSleep is overridden in unit tests.
 var reportSleep = time.Sleep
 
-// putRegistryImageSummaryAndReportOnce writes the report (chunks, then pointer)
-// and then the summary. The summary goes last so a reader that sees the new
-// summary always finds the committed report.
-func (m clusterHelper) putRegistryImageSummaryAndReportOnce(dataKey, stateKey string, zbRpt, vSum []byte) error {
+// putRegistryImageSummaryAndReportOnce marks the summary Scanning, writes the
+// report (chunks, then pointer), and then writes the summary. A reader sees the
+// final summary only after its report is committed. If a step fails, the stored
+// summary is the marker or the previous one, never a Finished summary beside a
+// report it doesn't describe.
+func (m clusterHelper) putRegistryImageSummaryAndReportOnce(dataKey, stateKey string, zbRpt, vMarker, vSum []byte) error {
+	if err := kvPut(stateKey, vMarker); err != nil {
+		return err
+	}
 	if err := putReport(dataKey, zbRpt); err != nil {
 		return err
 	}
@@ -2401,13 +2406,20 @@ func (m clusterHelper) PutRegistryImageSummaryAndReport(name, id, fedRole string
 	if err != nil {
 		return err
 	}
+	marker := *sum
+	marker.Status = api.ScanStatusScanning
+	vMarker, err := json.Marshal(&marker)
+	if err != nil {
+		return err
+	}
 
-	// Each step is a single-key write, with no transaction: a failed attempt
-	// leaves the previous report readable, so the whole sequence is retried.
+	// Each step is a single-key write, with no transaction. A failed attempt can
+	// leave either report in place, but never under a Finished summary, so the
+	// whole sequence is retried.
 	dataKey := share.CLUSRegistryImageDataKey(name, id)
 	stateKey := share.CLUSRegistryImageStateKey(name, id)
 	for i := 0; ; i++ {
-		if err = m.putRegistryImageSummaryAndReportOnce(dataKey, stateKey, zbRpt, vSum); err == nil {
+		if err = m.putRegistryImageSummaryAndReportOnce(dataKey, stateKey, zbRpt, vMarker, vSum); err == nil {
 			break
 		}
 		if i >= len(reportSaveBackoff) {

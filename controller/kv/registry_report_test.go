@@ -130,6 +130,123 @@ func TestPutSummaryAndReportWritesSummaryLast(t *testing.T) {
 	assert.Equal(t, report.Repository, decodeStoredReport(t, dataKey).Repository)
 }
 
+// summaryStatus decodes the status of a stored summary value.
+func summaryStatus(t *testing.T, value []byte) string {
+	t.Helper()
+	var sum share.CLUSRegistryImageSummary
+	require.NoError(t, json.Unmarshal(value, &sum))
+	return sum.Status
+}
+
+func largeTestReport(report *share.CLUSScanReport) {
+	for i := 0; i < 500; i++ {
+		report.Vuls = append(report.Vuls, &share.ScanVulnerability{Name: fmt.Sprintf("CVE-2026-%05d", i), PackageName: fmt.Sprintf("pkg-%d", i)})
+	}
+}
+
+// A reader must never see Finished beside the previous report: the summary is
+// marked Scanning before the report is replaced.
+func TestPutSummaryAndReportMarksScanningBeforeReport(t *testing.T) {
+	withMemKV(t, 1024)
+	recordSleeps(t)
+
+	dataKey := share.CLUSRegistryImageDataKey(testRegName, testImageID)
+	stateKey := share.CLUSRegistryImageStateKey(testRegName, testImageID)
+	memPut, memPutBinary, memPutBinaryRev := kvPut, kvPutBinary, kvPutBinaryRev
+	var writes []string
+	record := func(key string, value []byte) {
+		switch {
+		case key == stateKey:
+			writes = append(writes, "summary:"+summaryStatus(t, value))
+		case key == dataKey:
+			writes = append(writes, "pointer")
+		case strings.HasPrefix(key, dataKey+"/"):
+			if len(writes) == 0 || writes[len(writes)-1] != "chunks" {
+				writes = append(writes, "chunks")
+			}
+		}
+	}
+	kvPut = func(key string, value []byte) error { record(key, value); return memPut(key, value) }
+	kvPutBinary = func(key string, value []byte) error { record(key, value); return memPutBinary(key, value) }
+	kvPutBinaryRev = func(key string, value []byte, rev uint64) error {
+		record(key, value)
+		return memPutBinaryRev(key, value, rev)
+	}
+
+	sum, report := testSummaryAndReport()
+	largeTestReport(report)
+	require.NoError(t, clusterHelper{}.PutRegistryImageSummaryAndReport(testRegName, testImageID, "", sum, report))
+
+	assert.Equal(t, []string{"summary:scanning", "chunks", "pointer", "summary:finished"}, writes)
+	assert.Equal(t, "finished", sum.Status, "the caller's summary must not be changed")
+}
+
+// failSummaryWrites makes every write of a summary with the given status fail.
+func failSummaryWrites(t *testing.T, stateKey, status string) {
+	t.Helper()
+	memPut := kvPut
+	kvPut = func(key string, value []byte) error {
+		if key == stateKey && summaryStatus(t, value) == status {
+			return errors.New("down")
+		}
+		return memPut(key, value)
+	}
+}
+
+func TestPutSummaryAndReportFailures(t *testing.T) {
+	dataKey := share.CLUSRegistryImageDataKey(testRegName, testImageID)
+	stateKey := share.CLUSRegistryImageStateKey(testRegName, testImageID)
+	oldReport := fakeGz(10)
+	oldSum := []byte(`{"image_id":"img","status":"finished"}`)
+
+	cases := []struct {
+		name        string
+		fail        func(t *testing.T)
+		wantStatus  string
+		wantOldRept bool
+	}{
+		{
+			name:        "marker rejected",
+			fail:        func(t *testing.T) { failSummaryWrites(t, stateKey, "scanning") },
+			wantStatus:  "finished", // the old summary, untouched
+			wantOldRept: true,
+		},
+		{
+			name: "report rejected",
+			fail: func(t *testing.T) {
+				kvPutBinaryRev = func(string, []byte, uint64) error { return errors.New("down") }
+			},
+			wantStatus:  "scanning",
+			wantOldRept: true,
+		},
+		{
+			name:        "final summary rejected",
+			fail:        func(t *testing.T) { failSummaryWrites(t, stateKey, "finished") },
+			wantStatus:  "scanning",
+			wantOldRept: false, // the new report is committed, but its summary is not Finished
+		},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			store := withMemKV(t, 1<<20)
+			recordSleeps(t)
+			require.NoError(t, putReport(dataKey, oldReport))
+			store[stateKey] = oldSum
+			c.fail(t)
+
+			sum, report := testSummaryAndReport()
+			require.Error(t, clusterHelper{}.PutRegistryImageSummaryAndReport(testRegName, testImageID, "", sum, report))
+
+			assert.Equal(t, c.wantStatus, summaryStatus(t, store[stateKey]))
+			if c.wantOldRept {
+				assert.Equal(t, oldReport, store[dataKey], "the previous report must be untouched")
+			} else {
+				assert.Equal(t, report.Repository, decodeStoredReport(t, dataKey).Repository)
+			}
+		})
+	}
+}
+
 func TestDeleteSummaryAndReportKeepsSummaryWhenReportDeleteFails(t *testing.T) {
 	store := withMemKV(t, 64)
 	dataKey := share.CLUSRegistryImageDataKey(testRegName, testImageID)
