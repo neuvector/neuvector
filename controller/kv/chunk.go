@@ -221,13 +221,38 @@ func writeReportChunks(key, gen string, gz []byte) (int, error) {
 	return n, nil
 }
 
+// reportReadBackoff is the sleep between attempts to read a report; len+1
+// attempts in total.
+var reportReadBackoff = []time.Duration{200 * time.Millisecond, time.Second}
+
+// errReportRead marks a read that may succeed when retried.
+var errReportRead = errors.New("failed to read scan report")
+
 // getReport returns the still-gzipped report blob stored at key. A missing key
 // returns cluster.ErrKeyNotFound; a bad pointer or a missing chunk returns an
 // error, never partial bytes.
+//
+// A failed read is retried from the pointer: another save may have replaced the
+// report and deleted the chunks this read was following, or the KV store may
+// be briefly unavailable. The watcher builds an image's cache from this read,
+// and nothing reads it again until the summary changes.
 func getReport(key string) ([]byte, error) {
+	for i := 0; ; i++ {
+		data, err := getReportOnce(key)
+		if !errors.Is(err, errReportRead) || i >= len(reportReadBackoff) {
+			return data, err
+		}
+		log.WithFields(log.Fields{"key": key, "attempt": i + 1, "error": err}).Warn("retrying scan report read")
+		reportSleep(reportReadBackoff[i])
+	}
+}
+
+func getReportOnce(key string) ([]byte, error) {
 	base, err := kvGet(key)
-	if err != nil {
+	if errors.Is(err, cluster.ErrKeyNotFound) {
 		return nil, err
+	} else if err != nil {
+		return nil, fmt.Errorf("%w: %w", errReportRead, err)
 	}
 	if len(base) == 0 || isGzip(base) {
 		return base, nil
@@ -246,7 +271,7 @@ func readReportChunks(prefix string, count int) ([]byte, error) {
 	for i := 0; i < count; i++ {
 		value, err := kvGet(prefix + strconv.Itoa(i))
 		if err != nil {
-			return nil, fmt.Errorf("failed to read report chunk %d: %w", i, err)
+			return nil, fmt.Errorf("%w: chunk %d: %w", errReportRead, i, err)
 		}
 		combined.Write(value)
 	}

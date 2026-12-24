@@ -35,7 +35,10 @@ func withMemKV(t *testing.T, sizeMax int) map[string][]byte {
 	origGetStoreKeys, origDelete, origDeleteTree := kvGetStoreKeys, kvDelete, kvDeleteTree
 	origMax := cluster.KVValueSizeMax
 	origNow := reportNow
+	origSleep := reportSleep
+	reportSleep = func(time.Duration) {}
 	t.Cleanup(func() {
+		reportSleep = origSleep
 		kvPutBinary, kvPut, kvGet = origPutBinary, origPut, origGet
 		kvGetRev, kvPutBinaryRev, kvPutRev = origGetRev, origPutBinaryRev, origPutRev
 		kvGetStoreKeys, kvDelete, kvDeleteTree = origGetStoreKeys, origDelete, origDeleteTree
@@ -503,6 +506,40 @@ func TestGetReportMissingChunk(t *testing.T) {
 	got, err := getReport(testDataKey)
 	require.Error(t, err)
 	assert.Nil(t, got)
+}
+
+// A reader can read the pointer just before another save replaces the report
+// and deletes the old chunks. It must return the new report, not an error.
+func TestGetReportRetriesWhenReplacedMidRead(t *testing.T) {
+	withMemKV(t, 64)
+	sleeps := recordSleeps(t)
+	require.NoError(t, putReport(testDataKey, gzBlob(t, 2000)))
+	replacement := gzBlob(t, 2000)
+
+	memGet := kvGet
+	replaced := false
+	kvGet = func(key string) ([]byte, error) {
+		if !replaced && strings.HasPrefix(key, testDataKey+"/") {
+			replaced = true
+			require.NoError(t, putReport(testDataKey, replacement))
+		}
+		return memGet(key)
+	}
+
+	got, err := getReport(testDataKey)
+	require.NoError(t, err)
+	assert.Equal(t, replacement, got)
+	assert.Len(t, *sleeps, 1)
+}
+
+// A missing report is not a read failure: it is returned at once.
+func TestGetReportMissingIsNotRetried(t *testing.T) {
+	withMemKV(t, 64)
+	sleeps := recordSleeps(t)
+
+	_, err := getReport(testDataKey)
+	assert.ErrorIs(t, err, cluster.ErrKeyNotFound)
+	assert.Empty(t, *sleeps)
 }
 
 func TestGetReportBadPointer(t *testing.T) {
