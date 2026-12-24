@@ -205,7 +205,7 @@ type servedResult struct {
 	LayerVuls        int  // vulnerabilities in the layers report
 	Listed           bool // listed by GetRegistryVulnerabilities
 	Benches          bool // listed by GetRegistryBenches
-	Asset            bool // row in the asset database
+	Asset            bool // listed by the asset views
 }
 
 func serveResult(t *testing.T, name, id string, vpf scanUtils.VPFInterface) servedResult {
@@ -231,8 +231,11 @@ func serveResult(t *testing.T, name, id string, vpf scanUtils.VPFInterface) serv
 	cmap, _, err := smd.GetRegistryBenches(name, nil, acc)
 	require.NoError(t, err)
 	_, got.Benches = cmap[id]
-	_, err = db.GetAssetVulIDByAssetID(id)
-	got.Asset = err == nil
+	ids, err := smd.GetRegistryImagesIDs(name, vpf, "", acc)
+	require.NoError(t, err)
+	for _, i := range ids {
+		got.Asset = got.Asset || i == id
+	}
 	return got
 }
 
@@ -269,12 +272,12 @@ func TestRegistryResultsHiddenUntilSaved(t *testing.T) {
 		},
 		{
 			// The scanner marks its cached summary Failed before the watcher
-			// applies the stored one; the asset row goes when the watcher runs.
+			// applies the stored one.
 			name: "failed before the watcher runs",
 			apply: func(*share.CLUSRegistryImageSummary, scanUtils.VPFInterface) {
 				repoScanRegistry.summary[id].Status = api.ScanStatusFailed
 			},
-			want: servedResult{Asset: true},
+			want: hidden,
 		},
 	}
 	for _, c := range cases {
@@ -404,6 +407,37 @@ func TestRegistryResultsHiddenWhenFailedStatusIsNotSaved(t *testing.T) {
 	}
 	rs.checkAndPutImageResult(newTestScanContext(), id, result, scheduler.TaskActionDone)
 
-	// The asset row goes when the watcher applies the stored summary.
-	require.Equal(t, servedResult{Asset: true}, serveResult(t, name, id, vpf))
+	require.Equal(t, servedResult{}, serveResult(t, name, id, vpf))
+}
+
+// The asset database stores one row per image ID. Hiding an image in one
+// registry must not remove the results another registry shows for it.
+func TestHiddenResultKeepsSharedImageResults(t *testing.T) {
+	m := setupRepoScanStore(t)
+	setupAssetDB(t)
+	vpf := testVPF()
+	id := sr1.ImageID
+	visible := servedResult{SummaryCriticals: 2, ReportVuls: 5, LayerVuls: 5, Listed: true, Benches: true, Asset: true}
+
+	const name = "reg"
+	regMap[name] = newRegistry(&share.CLUSRegistryConfig{Name: name, Type: share.RegistryTypeDocker})
+	t.Cleanup(func() { delete(regMap, name) })
+
+	// The same image is a repo scan result and an image of registry "reg".
+	result := sr1
+	result.Layers = []*share.ScanLayerResult{{Digest: "sha256:1", Vuls: sr1.Vuls}}
+	require.NoError(t, smd.StoreRepoScanResult(&result))
+	RegistryImageStateUpdate(common.RegistryRepoScanName, id, m.GetRegistryImageSummary(common.RegistryRepoScanName, id), true, vpf)
+	sum := &share.CLUSRegistryImageSummary{ImageID: id, Status: api.ScanStatusFinished, ScannedAt: time.Now(),
+		Images: []share.CLUSImage{{Repo: "repo", Tag: "1"}}}
+	require.NoError(t, m.PutRegistryImageSummaryAndReport(name, id, "", sum, &share.CLUSScanReport{ScanResult: result}))
+	RegistryImageStateUpdate(name, id, m.GetRegistryImageSummary(name, id), true, vpf)
+
+	// "reg" starts rescanning the image.
+	scanning := *sum
+	scanning.Status = api.ScanStatusScanning
+	RegistryImageStateUpdate(name, id, &scanning, true, vpf)
+
+	require.Equal(t, servedResult{}, serveResult(t, name, id, vpf))
+	require.Equal(t, visible, serveResult(t, common.RegistryRepoScanName, id, vpf))
 }

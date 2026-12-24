@@ -601,12 +601,11 @@ func RegistryImageStateUpdate(name, id string, sum *share.CLUSRegistryImageSumma
 
 		if c != nil {
 			rs.cache[id] = c
-		} else if _, exist := rs.cache[id]; exist && resultHidden(sum) {
-			// The stored report may be the previous scan's: stop serving it.
+		} else if resultHidden(sum) {
+			// The stored report may be the previous scan's: stop serving it. The
+			// asset row is kept: it is shared by image ID with other registries,
+			// and the asset views only list images that have a cache entry.
 			delete(rs.cache, id)
-			if err := db.DeleteAssetByID(db.AssetImage, id); err != nil {
-				log.WithFields(log.Fields{"err": err, "id": id}).Error("Delete asset in db failed.")
-			}
 		}
 	} else if sum, ok := rs.summary[id]; ok {
 		for _, image := range sum.Images {

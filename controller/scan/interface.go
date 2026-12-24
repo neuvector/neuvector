@@ -1046,13 +1046,13 @@ func (m *scanMethod) GetRegistryImagesIDs(name string, vpf scanUtils.VPFInterfac
 	if acc.HasGlobalPermissions(share.PERM_REG_SCAN, 0) {
 		// To avoid authorize for every image - run faster.
 		for id := range rs.cache {
-			if _, ok := rs.summary[id]; ok {
+			if sum, ok := rs.summary[id]; ok && !resultHidden(sum) {
 				allowed = append(allowed, id)
 			}
 		}
 	} else {
 		for id := range rs.cache {
-			if sum, ok := rs.summary[id]; ok {
+			if sum, ok := rs.summary[id]; ok && !resultHidden(sum) {
 				if acc.Authorize(sum, func(s string) share.AccessObject { return rs.config }) {
 					allowed = append(allowed, id)
 				}
