@@ -1073,9 +1073,7 @@ func (rs *Registry) checkAndPutImageResult(sctx *scanContext, id string, result 
 				smd.scanLog.WithFields(log.Fields{"err": err}).Error("PutRegistryImageSummaryAndReport")
 				// The new report is not stored, so the scan did not finish. The previous
 				// report, if any, is still in place.
-				if vulnResultUpdated {
-					sum.Status = api.ScanStatusFailed
-				}
+				sum.Status = api.ScanStatusFailed
 				if signatureResultUpdated {
 					sum.SignatureStatus = api.ScanStatusFailed
 				}

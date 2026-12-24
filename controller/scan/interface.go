@@ -2,6 +2,7 @@ package scan
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"sort"
 	"strings"
@@ -12,6 +13,7 @@ import (
 	"github.com/neuvector/neuvector/controller/access"
 	"github.com/neuvector/neuvector/controller/api"
 	"github.com/neuvector/neuvector/controller/common"
+	"github.com/neuvector/neuvector/controller/kv"
 	nvsysadmission "github.com/neuvector/neuvector/controller/nvk8sapi/nvvalidatewebhookcfg/admission"
 	"github.com/neuvector/neuvector/db"
 	"github.com/neuvector/neuvector/share"
@@ -386,6 +388,14 @@ func (m *scanMethod) StoreRepoScanResult(result *share.ScanResult) error {
 
 	if err := clusHelper.PutRegistryImageSummaryAndReport(common.RegistryRepoScanName, result.ImageID, smd.fedRole, sum, &report); err != nil {
 		smd.scanLog.WithFields(log.Fields{"err": err}).Error()
+		if !errors.Is(err, kv.ErrScanReportSuperseded) {
+			// The image must not stay Finished: its report may not be stored.
+			failed := *sum
+			failed.Status = api.ScanStatusFailed
+			if err := clusHelper.PutRegistryImageSummary(common.RegistryRepoScanName, result.ImageID, &failed); err != nil {
+				smd.scanLog.WithFields(log.Fields{"err": err}).Error("PutRegistryImageSummary")
+			}
+		}
 		return err
 	}
 

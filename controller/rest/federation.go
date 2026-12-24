@@ -2964,6 +2964,14 @@ func workFedScanData(cachedScanResultHash map[string]map[string]string, respTo *
 					updated += 1
 				} else {
 					log.WithFields(log.Fields{"registry": regName, "image": imageID, "error": err}).Error("Failed to update")
+					if !errors.Is(err, kv.ErrScanReportSuperseded) {
+						// The image must not stay Finished: its report may not be stored.
+						failed := *scanResult.Summary
+						failed.Status = api.ScanStatusFailed
+						if err := clusHelper.PutRegistryImageSummary(regName, imageID, &failed); err != nil {
+							log.WithFields(log.Fields{"registry": regName, "image": imageID, "error": err}).Error("PutRegistryImageSummary")
+						}
+					}
 				}
 			}
 		}

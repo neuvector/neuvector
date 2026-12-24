@@ -65,6 +65,7 @@ func TestRegistryReportSaveFailureMarksSignatureScanFailed(t *testing.T) {
 	stored := m.ScanSums[share.CLUSRegistryImageStateKey("reg", id)]
 	require.NotNil(t, stored)
 	require.Equal(t, api.ScanStatusFailed, stored.SignatureStatus)
+	require.Equal(t, api.ScanStatusFailed, stored.Status, "the image must not stay Finished when its report wasn't saved")
 	require.Equal(t, "previous", m.ScanRpts[share.CLUSRegistryImageDataKey("reg", id)].Namespace)
 }
 
@@ -99,6 +100,29 @@ func TestRepoScanReportSaveFailureKeepsSummaryOut(t *testing.T) {
 	require.Error(t, smd.StoreRepoScanResult(&result))
 	_, ok := repoScanRegistry.summary[sr1.ImageID]
 	require.False(t, ok, "a summary whose report was not saved must not be cached")
+}
+
+func TestRepoScanReportSaveFailureMarksFailed(t *testing.T) {
+	m := setupRepoScanStore(t)
+	saveErr := errors.New("report too large")
+	m.PutRegistryReportErr = saveErr
+
+	result := sr1
+	require.ErrorIs(t, smd.StoreRepoScanResult(&result), saveErr, "the save error must be returned")
+
+	stored := m.ScanSums[share.CLUSRegistryImageStateKey(common.RegistryRepoScanName, sr1.ImageID)]
+	require.NotNil(t, stored)
+	require.Equal(t, api.ScanStatusFailed, stored.Status)
+	require.Equal(t, []share.CLUSImage{{Repo: sr1.Repository, Tag: sr1.Tag}}, stored.Images)
+}
+
+func TestRepoScanReportSaveSupersededKeepsOtherSummary(t *testing.T) {
+	m := setupRepoScanStore(t)
+	m.PutRegistryReportErr = fmt.Errorf("failed to store scan report: %w", kv.ErrScanReportSuperseded)
+
+	result := sr1
+	require.Error(t, smd.StoreRepoScanResult(&result))
+	require.Empty(t, m.ScanSums, "another save's summary must not be overwritten")
 }
 
 func setupRepoScanStore(t *testing.T) *kv.MockCluster {

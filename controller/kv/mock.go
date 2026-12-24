@@ -461,7 +461,9 @@ func (m *MockCluster) PutRegistryImageSummary(name, id string, sum *share.CLUSRe
 	if m.ScanSums == nil {
 		m.ScanSums = make(map[string]*share.CLUSRegistryImageSummary)
 	}
-	m.ScanSums[share.CLUSRegistryImageStateKey(name, id)] = sum
+	// Store a copy, like the KV store: callers keep changing their summary.
+	c := *sum
+	m.ScanSums[share.CLUSRegistryImageStateKey(name, id)] = &c
 	return nil
 }
 

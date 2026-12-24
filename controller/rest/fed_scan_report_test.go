@@ -3,6 +3,7 @@ package rest
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"testing"
 
@@ -59,6 +60,42 @@ func TestFedScanReportFailedWriteKeepsHashUnset(t *testing.T) {
 
 	require.Zero(t, updated)
 	require.Empty(t, hashes["fed.reg"])
+}
+
+func TestFedScanReportFailedWriteMarksFailed(t *testing.T) {
+	preTest()
+	defer postTest()
+
+	cases := []struct {
+		name       string
+		err        error
+		wantFailed bool
+	}{
+		{name: "save failed", err: errors.New("report too large"), wantFailed: true},
+		{name: "another save replaced the summary", err: fmt.Errorf("x: %w", kv.ErrScanReportSuperseded)},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			var mockCluster kv.MockCluster
+			mockCluster.Init(nil, nil)
+			mockCluster.PutRegistryReportErr = c.err
+			clusHelper = &mockCluster
+
+			sum := &share.CLUSRegistryImageSummary{ImageID: "img1", Status: api.ScanStatusFinished}
+			workFedScanData(make(map[string]map[string]string), fedScanResp(map[string]*api.RESTFedImageScanResult{
+				"img1": {Hash: "h1", Summary: sum, Report: &share.CLUSScanReport{}},
+			}))
+
+			stored := mockCluster.ScanSums[share.CLUSRegistryImageStateKey("fed.reg", "img1")]
+			if !c.wantFailed {
+				require.Nil(t, stored, "another save's summary must not be overwritten")
+				return
+			}
+			require.NotNil(t, stored)
+			require.Equal(t, api.ScanStatusFailed, stored.Status)
+			require.Equal(t, api.ScanStatusFinished, sum.Status, "the master's summary must not be changed")
+		})
+	}
 }
 
 type failingRepoStore struct {
