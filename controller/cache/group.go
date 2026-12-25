@@ -1155,7 +1155,9 @@ func rmEmptyGroupsFromCluster() {
 		}
 		if cg == nil {
 			log.WithFields(log.Fields{"group": name}).Error("Group doesn't exist in kv")
+			cacheMutexLock()
 			delete(groupCacheMap, name)
+			cacheMutexUnlock()
 		} else {
 			clusHelper.DeleteGroupTxn(txn, name)
 		}
@@ -1727,6 +1729,13 @@ func refreshLearnedGroupMembership() {
 		groupWorkloadJoin(wlc.workload.ID, wlc)
 		connectWorkloadDelete(wlc.workload.ID, wlc)
 	}
+}
+
+// getGroup is for callers that don't hold cacheMutex.
+func getGroup(name string) *share.CLUSGroup {
+	cacheMutexRLock()
+	defer cacheMutexRUnlock()
+	return getGroupWithoutLock(name)
 }
 
 func getGroupWithoutLock(name string) *share.CLUSGroup {
