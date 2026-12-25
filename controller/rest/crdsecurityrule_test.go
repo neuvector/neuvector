@@ -1471,11 +1471,13 @@ func TestGroupExportNameReferralReservedGroup(t *testing.T) {
 	cases := []struct {
 		group     string
 		groupDefs []string        // reserved groups cannot be defined by NvGroupDefinition
+		ruleCount int             // ingress and egress rules
 		referrals map[string]bool // selector name in ingress/egress rules -> name_referral
 	}{
 		{
 			group:     "nv.web.default",
 			groupDefs: []string{"nv.web.default", "client", "nv.api.default"},
+			ruleCount: 5,
 			referrals: map[string]bool{
 				api.WorkloadTunnelIF: false, "client": true, api.LearnedExternal: false, "nv.api.default": true,
 			},
@@ -1483,6 +1485,7 @@ func TestGroupExportNameReferralReservedGroup(t *testing.T) {
 		{
 			group:     api.AllContainerGroup,
 			groupDefs: []string{},
+			ruleCount: 1,
 			referrals: map[string]bool{api.WorkloadTunnelIF: false},
 		},
 	}
@@ -1513,8 +1516,12 @@ func TestGroupExportNameReferralReservedGroup(t *testing.T) {
 		if len(secRules) != 1 {
 			t.Fatalf("[%s] Unexpected number of security rules: %d", c.group, len(secRules))
 		}
+		rules := append(secRules[0].Spec.IngressRule, secRules[0].Spec.EgressRule...)
+		if len(rules) != c.ruleCount {
+			t.Errorf("[%s] Unexpected number of ingress and egress rules: %d, expect %d", c.group, len(rules), c.ruleCount)
+		}
 		referrals := make(map[string]bool)
-		for _, rule := range append(secRules[0].Spec.IngressRule, secRules[0].Spec.EgressRule...) {
+		for _, rule := range rules {
 			referrals[rule.Selector.Name] = rule.Selector.NameReferral
 		}
 		if !reflect.DeepEqual(referrals, c.referrals) {
