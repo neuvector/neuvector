@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -17,6 +18,7 @@ import (
 	"github.com/neuvector/neuvector/share"
 	"github.com/neuvector/neuvector/share/global"
 	orchAPI "github.com/neuvector/neuvector/share/orchestration"
+	"github.com/neuvector/neuvector/share/utils"
 	"sigs.k8s.io/yaml"
 )
 
@@ -1415,6 +1417,108 @@ spec:
 					t.Logf("  Actual %d errors, msg: %s\n", errCount, errMsg)
 				}
 			}
+		}
+	}
+
+	postTest()
+}
+
+func TestGroupExportNameReferralReservedGroup(t *testing.T) {
+	preTest()
+
+	var mockCluster kv.MockCluster
+	mockCluster.Init(nil, nil)
+	clusHelper = &mockCluster
+
+	webCriteria := []v1.CriteriaEntry{
+		{Key: share.CriteriaKeyService, Op: share.CriteriaOpEqual, Value: "web.default"},
+		{Key: share.CriteriaKeyDomain, Op: share.CriteriaOpEqual, Value: "default"},
+	}
+	apiCriteria := []v1.CriteriaEntry{
+		{Key: share.CriteriaKeyService, Op: share.CriteriaOpEqual, Value: "api.default"},
+		{Key: share.CriteriaKeyDomain, Op: share.CriteriaOpEqual, Value: "default"},
+	}
+	clientCriteria := []v1.CriteriaEntry{
+		{Key: share.CriteriaKeyImage, Op: share.CriteriaOpEqual, Value: "client"},
+	}
+	cacher = &mockCache{
+		CacheInterface: NewMockCache(),
+		groups: map[string]*api.RESTGroup{
+			"nv.web.default": {
+				RESTGroupBrief: api.RESTGroupBrief{Name: "nv.web.default", PolicyMode: share.PolicyModeLearn},
+				Criteria:       webCriteria,
+				PolicyRules:    []uint32{1, 2, 3, 4, 5},
+			},
+			"nv.api.default":    {RESTGroupBrief: api.RESTGroupBrief{Name: "nv.api.default"}, Criteria: apiCriteria},
+			"client":            {RESTGroupBrief: api.RESTGroupBrief{Name: "client"}, Criteria: clientCriteria},
+			api.LearnedExternal: {RESTGroupBrief: api.RESTGroupBrief{Name: api.LearnedExternal}},
+			api.AllContainerGroup: {
+				RESTGroupBrief: api.RESTGroupBrief{Name: api.AllContainerGroup},
+				PolicyRules:    []uint32{6},
+			},
+		},
+		profiles: map[string][]*api.RESTProcessProfileEntry{"nv.web.default": nil},
+		rules: map[uint32]*api.RESTPolicyRule{
+			1: {ID: 1, From: api.WorkloadTunnelIF, To: "nv.web.default", Action: share.PolicyActionAllow},
+			2: {ID: 2, From: "client", To: "nv.web.default", Action: share.PolicyActionAllow},
+			3: {ID: 3, From: "nv.web.default", To: api.WorkloadTunnelIF, Action: share.PolicyActionAllow},
+			4: {ID: 4, From: "nv.web.default", To: api.LearnedExternal, Action: share.PolicyActionAllow},
+			5: {ID: 5, From: "nv.web.default", To: "nv.api.default", Action: share.PolicyActionAllow},
+			6: {ID: 6, From: api.WorkloadTunnelIF, To: api.AllContainerGroup, Action: share.PolicyActionAllow},
+		},
+	}
+
+	cases := []struct {
+		group     string
+		groupDefs []string        // reserved groups cannot be defined by NvGroupDefinition
+		referrals map[string]bool // selector name in ingress/egress rules -> name_referral
+	}{
+		{
+			group:     "nv.web.default",
+			groupDefs: []string{"nv.web.default", "client", "nv.api.default"},
+			referrals: map[string]bool{
+				api.WorkloadTunnelIF: false, "client": true, api.LearnedExternal: false, "nv.api.default": true,
+			},
+		},
+		{
+			group:     api.AllContainerGroup,
+			groupDefs: []string{},
+			referrals: map[string]bool{api.WorkloadTunnelIF: false},
+		},
+	}
+	for _, c := range cases {
+		body, _ := json.Marshal(api.RESTGroupExport{Groups: []string{c.group}, UseNameReferral: true})
+		w := restCall("POST", "/v1/file/group", body, api.UserRoleAdmin)
+		if w.status != http.StatusOK {
+			t.Fatalf("[%s] Unexpected export status: %d", c.group, w.status)
+		}
+		data := utils.GunzipBytes(w.body)
+		if strings.Contains(string(data), "items: null") {
+			t.Errorf("[%s] kubectl cannot apply a list with null items:\n%s", c.group, data)
+		}
+		secRules, nvGrpDefs, err := parseGroupYamlFile(data)
+		if err != nil {
+			t.Fatalf("[%s] Failed to parse the exported yaml: %v", c.group, err)
+		}
+
+		groupDefs := make([]string, 0, len(nvGrpDefs))
+		for _, def := range nvGrpDefs {
+			groupDefs = append(groupDefs, def.Name)
+		}
+		if !reflect.DeepEqual(groupDefs, c.groupDefs) {
+			t.Errorf("[%s] Unexpected NvGroupDefinition items:\n  Expect: %v\n  Actual: %v", c.group, c.groupDefs, groupDefs)
+		}
+
+		// The security rules still refer to the reserved groups by name.
+		if len(secRules) != 1 {
+			t.Fatalf("[%s] Unexpected number of security rules: %d", c.group, len(secRules))
+		}
+		referrals := make(map[string]bool)
+		for _, rule := range append(secRules[0].Spec.IngressRule, secRules[0].Spec.EgressRule...) {
+			referrals[rule.Selector.Name] = rule.Selector.NameReferral
+		}
+		if !reflect.DeepEqual(referrals, c.referrals) {
+			t.Errorf("[%s] Unexpected rule selectors:\n  Expect: %v\n  Actual: %v", c.group, c.referrals, referrals)
 		}
 	}
 
