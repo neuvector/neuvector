@@ -2309,7 +2309,7 @@ func Init(ctx *Context, leader bool, leadAddr, restoredFedRole string) CacheInte
 	// Keep initScanMap() at last. Data structure preparation should be done before this point,
 	// initScanMap will update the limit and could trigger actions
 	initScanMap()
-	ruleid.SetGetGroupWithoutLockFunc(getGroupWithoutLock)
+	ruleid.SetGetGroupFunc(getGroup)
 	if err := clusHelper.SetCtrlState(share.CLUSCtrlNodeAdmissionKey); err != nil {
 		log.WithFields(log.Fields{"err": err}).Warn("failed to set controller admission state")
 	}

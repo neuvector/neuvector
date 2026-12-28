@@ -23,7 +23,7 @@ type ProcessRuleIDHelper interface {
 	FindProcessRuleToRest(uuid_str string, acc *access.AccessControl) (*api.RESTProcessUuidEntry, error)
 }
 
-type FuncGetGroupWithoutLock func(string) *share.CLUSGroup
+type FuncGetGroup func(string) *share.CLUSGroup
 
 // ///////
 const calculateInterval uint32 = 10
@@ -48,7 +48,7 @@ var uuidProcCache *uuidPRuleCache
 
 // var procHelper *ProcessRuleIDHelper
 
-var funcGetGroupWithoutLock FuncGetGroupWithoutLock
+var funcGetGroup FuncGetGroup
 
 // ///////// Operations: basically, it does not require lock ///////////
 func (pc *uuidPRuleCache) setEmptyProcessRuleMap() {
@@ -61,8 +61,8 @@ func (pc *uuidPRuleCache) setEmptyProcessRuleMap() {
 func (pc *uuidPRuleCache) findProcessRule(uuid string, acc *access.AccessControl) (*share.ProcRule, bool) {
 	if pRule, ok := pc.pMap.RuleMap[uuid]; ok {
 		authorized := true
-		if funcGetGroupWithoutLock != nil {
-			authorized = acc.Authorize(pRule, func(g string) share.AccessObject { return funcGetGroupWithoutLock(g) })
+		if funcGetGroup != nil {
+			authorized = acc.Authorize(pRule, func(g string) share.AccessObject { return funcGetGroup(g) })
 		}
 		if authorized {
 			//	log.WithFields(log.Fields{"rule": pRule}).Debug("UUID: ")
@@ -239,8 +239,8 @@ func GetProcessRuleIDHelper() ProcessRuleIDHelper {
 	return uuidProcCache
 }
 
-func SetGetGroupWithoutLockFunc(funcObj FuncGetGroupWithoutLock) {
-	funcGetGroupWithoutLock = funcObj
+func SetGetGroupFunc(funcObj FuncGetGroup) {
+	funcGetGroup = funcObj
 }
 
 // /// only process cacher for now
