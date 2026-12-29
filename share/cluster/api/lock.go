@@ -122,6 +122,13 @@ func (c *Client) LockOpts(opts *LockOptions) (*Lock, error) {
 	return l, nil
 }
 
+// SessionID returns the session used by this lock handle, not the current owner of the key.
+func (l *Lock) SessionID() string {
+	l.l.Lock()
+	defer l.l.Unlock()
+	return l.lockSession
+}
+
 // Lock attempts to acquire the lock and blocks while doing so.
 // Providing a non-nil stopCh can be used to abort the lock attempt.
 // Returns a channel that is closed if our lock is lost or an error.

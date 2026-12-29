@@ -104,7 +104,7 @@ func TestLocalRepoScan(t *testing.T) {
 	}
 
 	// Simulate sum update callback
-	RegistryImageStateUpdate(common.RegistryRepoScanName, sr1.ImageID, sum, false, nil)
+	stateUpdate(common.RegistryRepoScanName, sr1.ImageID, sum, false, nil)
 
 	// Check image cache
 	c, ok := repoScanRegistry.cache[sr1.ImageID]
@@ -122,7 +122,7 @@ func TestLocalRepoScan(t *testing.T) {
 
 	// Get summary for adm. ctrl with registry
 	regs := utils.NewSet("https://dockerhub.com")
-	admSum := GetScannedImageSummary(regs, "neuvector/alpine", "2.10.1", nil)
+	admSum := GetScannedImageSummary(regs, "neuvector/alpine", "2.10.1", testVPF())
 	if len(admSum) != 1 {
 		t.Errorf("Incorrect scanned image summary count: %+v", len(admSum))
 	}
@@ -142,11 +142,11 @@ func TestLocalRepoScan(t *testing.T) {
 	if !ok {
 		t.Errorf("Unable to retrieve new summary: key=%+v", key)
 	}
-	RegistryImageStateUpdate(common.RegistryRepoScanName, sr2.ImageID, sum, false, nil)
+	stateUpdate(common.RegistryRepoScanName, sr2.ImageID, sum, false, nil)
 
 	// Get summary for adm. ctrl with registry, should return new image
 	regs = utils.NewSet("https://dockerhub.com")
-	admSum = GetScannedImageSummary(regs, "neuvector/alpine", "2.10.1", nil)
+	admSum = GetScannedImageSummary(regs, "neuvector/alpine", "2.10.1", testVPF())
 	if len(admSum) != 1 {
 		t.Errorf("Incorrect scanned image summary count: %+v", len(admSum))
 	}
@@ -156,7 +156,7 @@ func TestLocalRepoScan(t *testing.T) {
 
 	// Get old image summary by digest
 	regs = utils.NewSet("https://dockerhub.com")
-	admSum = GetScannedImageSummary(regs, "neuvector/alpine", sr1.Digest, nil)
+	admSum = GetScannedImageSummary(regs, "neuvector/alpine", sr1.Digest, testVPF())
 	if len(admSum) != 1 {
 		t.Errorf("Incorrect scanned image summary count: %+v", len(admSum))
 	}
@@ -179,17 +179,17 @@ func TestRemoteRepoScan(t *testing.T) {
 	require.NoError(t, smd.StoreRepoScanResult(&sr1))
 	key := share.CLUSRegistryImageStateKey(common.RegistryRepoScanName, sr1.ImageID)
 	sum := mockCluster.ScanSums[key]
-	RegistryImageStateUpdate(common.RegistryRepoScanName, sr1.ImageID, sum, false, nil)
+	stateUpdate(common.RegistryRepoScanName, sr1.ImageID, sum, false, nil)
 
 	// store a remote image
 	require.NoError(t, smd.StoreRepoScanResult(&sr3))
 	key = share.CLUSRegistryImageStateKey(common.RegistryRepoScanName, sr3.ImageID)
 	sum = mockCluster.ScanSums[key]
-	RegistryImageStateUpdate(common.RegistryRepoScanName, sr3.ImageID, sum, false, nil)
+	stateUpdate(common.RegistryRepoScanName, sr3.ImageID, sum, false, nil)
 
 	// search image that registry matches
 	regs := utils.NewSet("https://dockerhub.com", "https://docker.io/")
-	admSum := GetScannedImageSummary(regs, "neuvector/alpine", "2.10.1", nil)
+	admSum := GetScannedImageSummary(regs, "neuvector/alpine", "2.10.1", testVPF())
 	if len(admSum) != 1 {
 		t.Errorf("Incorrect scanned image summary count: %+v", len(admSum))
 	}
@@ -199,7 +199,7 @@ func TestRemoteRepoScan(t *testing.T) {
 
 	// search image that registry doesn't match, local image should be found
 	regs = utils.NewSet("https://dockerhub.com")
-	admSum = GetScannedImageSummary(regs, "neuvector/alpine", "2.10.1", nil)
+	admSum = GetScannedImageSummary(regs, "neuvector/alpine", "2.10.1", testVPF())
 	if len(admSum) != 1 {
 		t.Errorf("Incorrect scanned image summary count: %+v", len(admSum))
 	}

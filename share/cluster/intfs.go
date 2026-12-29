@@ -402,10 +402,14 @@ var ErrEmptyStore error = errors.New("Empty store")
 
 var KVValueSizeMax = 512 * 1024
 
+// KVTxnSizeMax is Consul's default limit on a transaction request body (txn_max_req_len).
+var KVTxnSizeMax = 512 * 1024
+
 type LockInterface interface {
 	Lock(stopCh <-chan struct{}) (<-chan struct{}, error)
 	Unlock() error
 	Key() string
+	SessionID() string
 }
 
 // Session is a mechanism to implement short-lived keys. When the session is created, a TTL value is given.
@@ -734,19 +738,24 @@ const (
 	clusterTransactDeleteRev
 	clusterTransactCheckRev
 	clusterTransactDeleteTree
+	clusterTransactCheckSession
+	clusterTransactCheckNotExists
 )
 
 type clusterTransactVerb int
 
 type transactEntry struct {
-	verb  clusterTransactVerb
-	key   string
-	value []byte
-	rev   uint64
+	verb    clusterTransactVerb
+	key     string
+	value   []byte
+	rev     uint64
+	session string
 }
 
 type ClusterTransact struct {
 	entries []transactEntry
+	// oversized is set when a put was dropped for exceeding KVValueSizeMax.
+	oversized bool
 }
 
 func Transact() *ClusterTransact {
@@ -756,6 +765,7 @@ func Transact() *ClusterTransact {
 func (t *ClusterTransact) PutBinary(key string, value []byte) {
 	if len(value) >= KVValueSizeMax {
 		// we assume binary data is already in gzip format so do not try to gzip it again
+		t.oversized = true
 		log.WithFields(log.Fields{"key": key, "len": len(value)}).Error(errSizeTooBig)
 	} else {
 		log.WithFields(log.Fields{"key": key}).Debug("Transact")
@@ -770,6 +780,7 @@ func (t *ClusterTransact) Put(key string, value []byte) {
 	if len(value) >= KVValueSizeMax {
 		// [20220712] for consul limitation
 		// future: consider auto-gzip text data if text size >= 512k (kv watcher handler needs to take care auto-unzip)
+		t.oversized = true
 		log.WithFields(log.Fields{"key": key, "len": len(value)}).Error(errSizeTooBig)
 	} else {
 		log.WithFields(log.Fields{"key": key, "value": string(value)}).Debug("Transact")
@@ -784,6 +795,7 @@ func (t *ClusterTransact) PutQuiet(key string, value []byte) {
 	if len(value) >= KVValueSizeMax {
 		// [20220712] for consul limitation
 		// future: consider auto-gzip text data if text size >= 512k (kv watcher handler needs to take care auto-unzip)
+		t.oversized = true
 		log.WithFields(log.Fields{"key": key, "len": len(value)}).Error(errSizeTooBig)
 	} else {
 		log.WithFields(log.Fields{"key": key}).Debug("Transact")
@@ -798,6 +810,7 @@ func (t *ClusterTransact) PutRev(key string, value []byte, rev uint64) {
 	if len(value) >= KVValueSizeMax {
 		// [20220712] for consul limitation
 		// future: consider auto-gzip text data if text size >= 512k (kv watcher handler needs to take care auto-unzip)
+		t.oversized = true
 		log.WithFields(log.Fields{"key": key, "len": len(value)}).Error(errSizeTooBig)
 	} else {
 		log.WithFields(log.Fields{"key": key, "value": string(value), "rev": rev}).Debug("Transact")
@@ -838,6 +851,49 @@ func (t *ClusterTransact) CheckRev(key string, rev uint64) {
 	t.entries = append(t.entries, transactEntry{
 		verb: clusterTransactCheckRev, key: key, rev: rev,
 	})
+}
+
+// CheckLock requires the session of this lock handle to still own the key.
+// Use only with ApplyAtomic.
+func (t *ClusterTransact) CheckLock(lock LockInterface) {
+	t.entries = append(t.entries, transactEntry{verb: clusterTransactCheckSession, key: lock.Key(), session: lock.SessionID()})
+}
+
+// CheckNotExists requires the key to be absent. Use only with ApplyAtomic.
+func (t *ClusterTransact) CheckNotExists(key string) {
+	t.entries = append(t.entries, transactEntry{verb: clusterTransactCheckNotExists, key: key})
+}
+
+// FitsAtomic reports whether ApplyAtomic can send the transaction: no put was
+// dropped as too large, and the request is within Consul's limits.
+func (t *ClusterTransact) FitsAtomic() bool {
+	if t.oversized || len(t.entries) > 64 {
+		return false
+	}
+	size := 2
+	for _, e := range t.entries {
+		// Consul encodes the value as base64 in the transaction body.
+		size += 160 + len(e.key) + len(e.session) + (2+len(e.value))*4/3
+	}
+	return size <= KVTxnSizeMax
+}
+
+// ApplyAtomic sends one transaction and never splits it or falls back to individual writes.
+// A false result with no error means Consul rejected the transaction. A transaction whose
+// response was lost is sent again, so a rejection does not prove that nothing was applied.
+func (t *ClusterTransact) ApplyAtomic() (bool, error) {
+	if len(t.entries) == 0 {
+		return true, nil
+	}
+	if !t.FitsAtomic() {
+		return false, errors.New("atomic KV transaction exceeds Consul request limits")
+	}
+	for _, e := range t.entries {
+		if e.verb == clusterTransactCheckSession && e.session == "" {
+			return false, nil
+		}
+	}
+	return apply(t.entries)
 }
 
 func apply(entries []transactEntry) (bool, error) {
@@ -905,6 +961,11 @@ func (t *ClusterTransact) Apply() (bool, error) {
 	if len(t.entries) == 0 {
 		return true, nil
 	}
+	for _, e := range t.entries {
+		if e.verb == clusterTransactCheckSession || e.verb == clusterTransactCheckNotExists {
+			return false, errors.New("transaction requires ApplyAtomic")
+		}
+	}
 
 	const maxSize int = (512 * 1024) - 2
 	var ok bool
@@ -955,11 +1016,11 @@ func (t *ClusterTransact) HasData() bool {
 }
 
 func (t *ClusterTransact) Reset() {
-	t.entries = nil
+	t.entries, t.oversized = nil, false
 }
 
 func (t *ClusterTransact) Close() {
-	t.entries = nil
+	t.entries, t.oversized = nil, false
 }
 
 func (t *ClusterTransact) Size() int {

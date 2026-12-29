@@ -1919,9 +1919,9 @@ func initFedScanRevKey() {
 				if !strings.HasPrefix(regName, api.FederalGroupPrefix) {
 					continue
 				}
-				// Skip report chunk keys (scan/data/image/<reg>/<id>/<n>); count
-				// only the base image key so revisions reflect the image count,
-				// not the number of chunks a large report is split into.
+				// Skip report chunk keys (scan/data/image/<reg>/<id>/<gen>/<n>).
+				// Revisions are change counters compared for equality; counting
+				// chunks would only cause one extra federation resync.
 				if len(strings.Split(key, "/")) > 5 {
 					continue
 				}

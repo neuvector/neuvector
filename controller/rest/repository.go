@@ -318,6 +318,12 @@ func handlerScanRepositorySubmit(w http.ResponseWriter, r *http.Request, ps http
 		restRespErrorMessage(w, http.StatusBadRequest, api.RESTErrInvalidRequest, "Missing image metadate in the request")
 		return
 	}
+	// The image ID is a single segment of the KV key; report cleanup deletes
+	// everything below "<id>/".
+	if strings.Contains(result.ImageID, "/") {
+		restRespErrorMessage(w, http.StatusBadRequest, api.RESTErrInvalidRequest, "Invalid image ID")
+		return
+	}
 	if result.Vuls == nil {
 		result.Vuls = make([]*share.ScanVulnerability, 0)
 	}
@@ -339,6 +345,8 @@ func handlerScanRepositorySubmit(w http.ResponseWriter, r *http.Request, ps http
 
 	if err := scanner.StoreRepoScanResult(result); err != nil {
 		log.WithFields(log.Fields{"error": err}).Error("Store repo scan result error")
+		restRespErrorMessage(w, http.StatusInternalServerError, api.RESTErrFailWriteCluster, err.Error())
+		return
 	}
 
 	restRespSuccess(w, r, nil, acc, login, &data, "Summit repository scan result")

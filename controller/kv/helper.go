@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"net/url"
 	"os"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -169,6 +170,8 @@ type ClusterHelper interface {
 	// Expected outcome: The scanner and its revision number or an error if retrieval fails.
 	GetScannerRev(id string) (*share.CLUSScanner, uint64, error)
 	GetScanReport(key string) *share.CLUSScanReport
+	ReadScanReport(key string) (*share.CLUSScanReport, error)
+	GetRegistryImageSummaryAndReport(name, id string) ([]byte, *share.CLUSScanReport, error)
 	GetScanState(key string) *share.CLUSScanState
 
 	GetAllComplianceProfiles(acc *access.AccessControl) []*share.CLUSComplianceProfile
@@ -191,8 +194,8 @@ type ClusterHelper interface {
 	GetRegistryState(name string) *share.CLUSRegistryState
 	PutRegistryImageSummary(name, id string, sum *share.CLUSRegistryImageSummary) error
 	GetRegistryImageSummary(name, id string) *share.CLUSRegistryImageSummary
-	PutRegistryImageSummaryAndReport(name, id, fedRole string, sum *share.CLUSRegistryImageSummary, report *share.CLUSScanReport) error
-	DeleteRegistryImageSummaryAndReport(name, id, fedRole string) error
+	PutRegistryImageSummaryAndReport(name, id, fedRole string, sum *share.CLUSRegistryImageSummary, report *share.CLUSScanReport, lock cluster.LockInterface) error
+	DeleteRegistryImageSummaryAndReport(name, id, fedRole string, expected *share.CLUSRegistryImageSummary, lock cluster.LockInterface) error
 	UpdateFedScanDataRevisions(regOp, scanDataOp, regName, id string) error
 	GetFedScanRevisions() (share.CLUSFedScanRevisions, uint64, error)
 	PutFedScanRevisions(scanRevs *share.CLUSFedScanRevisions, rev *uint64) error
@@ -2344,22 +2347,33 @@ func (m clusterHelper) UpdateFedScanDataRevisions(regOp, scanDataOp, regName, id
 	return err
 }
 
-func (m clusterHelper) DeleteRegistryImageSummaryAndReport(name, id, fedRole string) error {
-	txn := cluster.Transact()
-	defer txn.Close()
-
-	txn.Delete(share.CLUSRegistryImageStateKey(name, id))
-
-	if ok, err := txn.Apply(); err != nil {
+func (m clusterHelper) DeleteRegistryImageSummaryAndReport(name, id, fedRole string, expected *share.CLUSRegistryImageSummary, lock cluster.LockInterface) error {
+	stateKey := share.CLUSRegistryImageStateKey(name, id)
+	dataKey := share.CLUSRegistryImageDataKey(name, id)
+	value, stateRev, err := kvGetRev(stateKey)
+	if err != nil && !errors.Is(err, cluster.ErrKeyNotFound) {
 		return err
-	} else if !ok {
-		return common.ErrAtomicWriteFail
 	}
-
-	// The report may be chunked under the data key; delete the base key and all
-	// of its generation/chunk sub-keys.
-	if err := deleteReport(share.CLUSRegistryImageDataKey(name, id)); err != nil {
-		log.WithError(err).Warn("failed to delete registry image report")
+	if expected != nil {
+		// Retention selected an in-memory summary. Do not adopt the revision
+		// of a newer save that finished before the first KV read.
+		if stateRev == 0 {
+			return ErrScanReportSuperseded
+		}
+		var stored share.CLUSRegistryImageSummary
+		if err := json.Unmarshal(value, &stored); err != nil {
+			return err
+		}
+		if !reflect.DeepEqual(expected, &stored) {
+			return ErrScanReportSuperseded
+		}
+	}
+	gen, dataRev, err := currentReportGen(dataKey)
+	if err != nil {
+		return err
+	}
+	if err := kvDeleteImage(stateKey, stateRev, dataKey, dataRev, gen, lock); err != nil {
+		return err
 	}
 
 	if fedRole == api.FedRoleMaster {
@@ -2380,30 +2394,22 @@ func (m clusterHelper) DeleteRegistryImageSummaryAndReport(name, id, fedRole str
 	return nil
 }
 
-func (m clusterHelper) PutRegistryImageSummaryAndReport(name, id, fedRole string, sum *share.CLUSRegistryImageSummary, report *share.CLUSScanReport) error {
-	dataKey := share.CLUSRegistryImageDataKey(name, id)
+// PutRegistryImageSummaryAndReport publishes an image's summary and report
+// together. With a lock, they are published only while its session holds it.
+func (m clusterHelper) PutRegistryImageSummaryAndReport(name, id, fedRole string, sum *share.CLUSRegistryImageSummary, report *share.CLUSScanReport, lock cluster.LockInterface) error {
 	var buf bytes.Buffer
 	enc := gob.NewEncoder(&buf)
 	if err := enc.Encode(report); err != nil {
 		return fmt.Errorf("failed to encode scan report: %w", err)
 	}
 	zbRpt := utils.GzipBytes(buf.Bytes())
-
-	// The report can exceed Consul's per-value limit, so store it via putReport
-	// (single value, or chunked under a generation with an atomic manifest Put).
-	// Write the report before the summary: a reader that later sees the
-	// "scan finished" summary will then always find a complete, committed report.
-	if err := putReport(dataKey, zbRpt); err != nil {
-		return fmt.Errorf("failed to store scan report: %w", err)
-	}
-
-	stateKey := share.CLUSRegistryImageStateKey(name, id)
 	vSum, err := json.Marshal(sum)
 	if err != nil {
 		return err
 	}
-	if err := cluster.Put(stateKey, vSum); err != nil {
-		return err
+	dataKey := share.CLUSRegistryImageDataKey(name, id)
+	if err := putReportPair(share.CLUSRegistryImageStateKey(name, id), dataKey, vSum, zbRpt, lock); err != nil {
+		return fmt.Errorf("failed to store scan report: %w", err)
 	}
 
 	if fedRole == api.FedRoleMaster {
@@ -2635,44 +2641,86 @@ func (m clusterHelper) GetScanState(key string) *share.CLUSScanState {
 }
 
 func (m clusterHelper) GetScanReport(key string) *share.CLUSScanReport {
-	// Resolve the report via getReport, which handles the single-value layout, the
-	// generation/manifest layout, and legacy pre-redesign data. Chunks hold raw
-	// gzipped bytes (scan-data keys are not auto-unzipped by m.get).
-	value, err := getReport(key)
+	report, err := m.ReadScanReport(key)
 	if err != nil {
-		log.WithError(err).Warn("failed to get scan report")
+		log.WithFields(log.Fields{"key": key, "error": err}).Warn("failed to get scan report")
 	}
-	if len(value) > 0 {
-		if uzb := utils.GunzipBytes(value); uzb != nil {
-			var report share.CLUSScanReport
+	return report
+}
 
-			{
-				buf := bytes.NewBuffer(uzb)
-				dec := gob.NewDecoder(buf)
-				if err := dec.Decode(&report); err == nil {
-					return &report
-				}
-			}
+// pairReadAttempts bounds the reads of a summary that keeps changing.
+const pairReadAttempts = 3
 
-			if err := nvJsonUnmarshal(key, uzb, &report); err != nil {
-				log.WithError(err).Warn("Failed to unmarshal scan report")
-			} else {
-				log.WithFields(log.Fields{"key": key}).Debug("Convert json scan report")
-				var buf bytes.Buffer
-				enc := gob.NewEncoder(&buf)
-				if err := enc.Encode(&report); err != nil {
-					log.WithError(err).Warn("Failed to encode scan report for migration")
-				} else {
-					zb := utils.GzipBytes(buf.Bytes())
-					if err := cluster.PutQuiet(key, zb); err != nil {
-						log.WithError(err).Warn("Failed to store migrated scan report")
-					}
-				}
-				return &report
-			}
+// GetRegistryImageSummaryAndReport returns an image's summary as stored and the
+// report published with it, or nil if there is none. A missing summary returns
+// cluster.ErrKeyNotFound.
+func (m clusterHelper) GetRegistryImageSummaryAndReport(name, id string) ([]byte, *share.CLUSScanReport, error) {
+	stateKey, dataKey := share.CLUSRegistryImageStateKey(name, id), share.CLUSRegistryImageDataKey(name, id)
+	for i := 0; i < pairReadAttempts; i++ {
+		value, rev, err := kvGetRev(stateKey)
+		if err != nil {
+			return nil, nil, err
+		}
+		report, err := m.ReadScanReport(dataKey)
+		if err != nil {
+			return nil, nil, err
+		}
+		// Both are published in one transaction: if the summary didn't change,
+		// the report is the one published with it.
+		if _, after, err := kvGetRev(stateKey); err != nil {
+			return nil, nil, err
+		} else if after == rev {
+			return value, report, nil
 		}
 	}
-	return nil
+	return nil, nil, errors.New("scan summary kept changing while its report was read")
+}
+
+// ReadScanReport returns the report stored at key, or nil without an error if
+// there is none.
+func (m clusterHelper) ReadScanReport(key string) (*share.CLUSScanReport, error) {
+	// Resolve the report via getReport, which handles both layouts: a single gzip
+	// value, and a pointer to chunks. Chunks hold raw gzipped bytes (scan-data keys
+	// are not auto-unzipped by m.get).
+	value, err := getReport(key)
+	if errors.Is(err, cluster.ErrKeyNotFound) {
+		return nil, nil
+	} else if err != nil {
+		return nil, err
+	}
+	if len(value) == 0 {
+		return nil, nil
+	}
+	uzb := utils.GunzipBytes(value)
+	if uzb == nil {
+		return nil, errors.New("failed to decompress scan report")
+	}
+
+	var report share.CLUSScanReport
+
+	{
+		buf := bytes.NewBuffer(uzb)
+		dec := gob.NewDecoder(buf)
+		if err := dec.Decode(&report); err == nil {
+			return &report, nil
+		}
+	}
+
+	if err := nvJsonUnmarshal(key, uzb, &report); err != nil {
+		return nil, fmt.Errorf("failed to unmarshal scan report: %w", err)
+	}
+	log.WithFields(log.Fields{"key": key}).Debug("Convert json scan report")
+	var buf bytes.Buffer
+	enc := gob.NewEncoder(&buf)
+	if err := enc.Encode(&report); err != nil {
+		log.WithError(err).Warn("Failed to encode scan report for migration")
+	} else {
+		zb := utils.GzipBytes(buf.Bytes())
+		if err := cluster.PutQuiet(key, zb); err != nil {
+			log.WithError(err).Warn("Failed to store migrated scan report")
+		}
+	}
+	return &report, nil
 }
 
 func (m clusterHelper) GetAllFileMonitorProfile() map[string]*share.CLUSFileMonitorProfile {

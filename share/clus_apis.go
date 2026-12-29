@@ -41,6 +41,7 @@ const CLUSLockFedScanDataKey string = CLUSLockStore + "fed_scan_data"
 const CLUSLockApikeyKey string = CLUSLockStore + "apikey"
 const CLUSLockVulnKey string = CLUSLockStore + "vulnerability"
 const CLUSLockCompKey string = CLUSLockStore + "compliance"
+const CLUSLockRepoScanKey string = CLUSLockStore + "repo_scan"
 const CLUSStoreSecretKey string = CLUSLockStore + "store_secret"
 
 //const CLUSLockResponseRuleKey string = CLUSLockStore + "response_rule"

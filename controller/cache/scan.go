@@ -7,8 +7,10 @@ import (
 	"encoding/gob"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -39,6 +41,29 @@ type scannerCache struct {
 type regImageSummaryReport struct {
 	Summary []byte
 	Report  *share.CLUSScanReport
+}
+
+// scanResultHash returns the hash master and managed clusters compare to tell
+// whether an image's scan result changed. It leaves out when the signature was
+// verified, and the order of verifiers. The report is not changed.
+func scanResultHash(summary []byte, report *share.CLUSScanReport) string {
+	r := *report
+	if r.SignatureInfo != nil {
+		si := *r.SignatureInfo
+		if si.Verifiers != nil {
+			si.Verifiers = slices.Clone(si.Verifiers)
+			sort.Strings(si.Verifiers)
+		}
+		si.VerificationTimestamp = ""
+		si.VerificationError = 0
+		r.SignatureInfo = &si
+	}
+	res, err := json.Marshal(&regImageSummaryReport{Summary: summary, Report: &r})
+	if err != nil {
+		log.WithError(err).Warn("failed to marshal scan result for hash")
+	}
+	sum := sha256.Sum256(res)
+	return hex.EncodeToString(sum[:])
 }
 
 var scannerCacheMap map[string]*scannerCache = make(map[string]*scannerCache)
@@ -1151,13 +1176,27 @@ func registryImageStateHandler(nType cluster.ClusterNotifyType, key string, valu
 			}
 		}
 
+		var report *share.CLUSScanReport
+		if sum.Status == api.ScanStatusFinished {
+			stored, rpt, err := clusHelper.GetRegistryImageSummaryAndReport(name, id)
+			if errors.Is(err, cluster.ErrKeyNotFound) || (err == nil && !bytes.Equal(stored, value)) {
+				// A newer summary, or its deletion, is stored. Its own event follows.
+				return
+			} else if err != nil {
+				cctx.ScanLog.WithFields(log.Fields{"name": name, "id": id, "error": err}).Error("failed to read scan report")
+			}
+			report = rpt
+		}
+		// Hash before the updates below change the report.
+		var hash string
+		if fedRegName != "" && report != nil {
+			hash = scanResultHash(value, report)
+		}
+
 		vpf := cacher.GetVulnerabilityProfileInterface(share.DefaultVulnerabilityProfileName)
-		alives, criticals, highs, meds, fixedCriticalsInfo, fixedHighsInfo, layerCriticals, layerHighs, layerMeds := scan.RegistryImageStateUpdate(name, id, &sum, systemConfigCache.SyslogCVEInLayers, vpf)
+		alives, criticals, highs, meds, fixedCriticalsInfo, fixedHighsInfo, layerCriticals, layerHighs, layerMeds := scan.RegistryImageStateUpdate(name, id, &sum, report, systemConfigCache.SyslogCVEInLayers, vpf)
 
 		if sum.Status == api.ScanStatusFinished && sum.Result == share.ScanErrorCode_ScanErrNone {
-			var report *share.CLUSScanReport
-			key := share.CLUSRegistryImageDataKey(name, id)
-			report = clusHelper.GetScanReport(key)
 			if report != nil {
 				// for any scan report on master/standalone cluster & non-fed scan report on managed cluster
 				if fedRole != api.FedRoleJoint || !strings.HasPrefix(name, api.FederalGroupPrefix) {
@@ -1175,28 +1214,12 @@ func registryImageStateHandler(nType cluster.ClusterNotifyType, key string, valu
 				}
 
 				if fedRegName != "" {
-					scanResult := regImageSummaryReport{
-						Summary: value,
-						Report:  report,
-					}
 					fedScanDataCacheMutexLock()
 					currImagesHash, ok := fedScanResultHash[fedRegName]
 					if !ok || currImagesHash == nil {
 						currImagesHash = make(map[string]string, 1)
 					}
-					if report.SignatureInfo != nil {
-						if report.SignatureInfo.Verifiers != nil {
-							sort.Strings(report.SignatureInfo.Verifiers)
-						}
-						report.SignatureInfo.VerificationTimestamp = ""
-						report.SignatureInfo.VerificationError = 0
-					}
-					res, err := json.Marshal(&scanResult)
-					if err != nil {
-						log.WithError(err).Warn("failed to marshal scan result for hash")
-					}
-					sha256Sum := sha256.Sum256(res)
-					currImagesHash[id] = hex.EncodeToString(sha256Sum[:])
+					currImagesHash[id] = hash
 					fedScanResultHash[fedRegName] = currImagesHash
 					fedScanDataCacheMutexUnlock()
 				}
@@ -1206,7 +1229,7 @@ func registryImageStateHandler(nType cluster.ClusterNotifyType, key string, valu
 		}
 
 	case cluster.ClusterNotifyDelete:
-		scan.RegistryImageStateUpdate(name, id, nil, false, nil)
+		scan.RegistryImageStateUpdate(name, id, nil, nil, false, nil)
 		if fedRegName != "" {
 			fedScanDataCacheMutexLock()
 			if currImagesHash, ok := fedScanResultHash[fedRegName]; ok {

@@ -17,7 +17,6 @@ import (
 	"github.com/neuvector/neuvector/controller/api"
 	"github.com/neuvector/neuvector/controller/common"
 	"github.com/neuvector/neuvector/share"
-	"github.com/neuvector/neuvector/share/cluster"
 )
 
 const registryDataDir = NeuvectorDir + "registry/"
@@ -180,30 +179,17 @@ func restoreToCluster(reg, fedRole string) string {
 		rptFile := path.Join(regPath, sum.ImageID+reportSuffix)
 		vReport, vErr := os.ReadFile(rptFile)
 		if vErr == nil {
-			// 3-1. must restore scan/data/image/{reg}/{id} key first !
-			// vReport is the on-disk gzipped report; it may exceed Consul's
-			// per-value limit, so restore it via putReport (matches PutRegistryImageSummaryAndReport).
+			vSummary, err := json.Marshal(&sum)
+			if err != nil {
+				log.WithError(err).Warn("failed to marshal registry image summary during restore")
+				continue
+			}
+			sKey := share.CLUSRegistryImageStateKey(reg, sum.ImageID)
 			vKey := share.CLUSRegistryImageDataKey(reg, sum.ImageID)
-			if err := putReport(vKey, vReport); err != nil {
-				log.WithFields(log.Fields{"error": err}).Error("Failed to restore report to cluster")
+			if err := putReportPair(sKey, vKey, vSummary, vReport, nil); err != nil {
+				log.WithFields(log.Fields{"error": err}).Error("Failed to restore scan result to cluster")
 			} else {
-				// 3-2. then restore scan/state/image/{reg}/{id} key
-				var sErr error
-				sKey := share.CLUSRegistryImageStateKey(reg, sum.ImageID)
-				vSummary, err := json.Marshal(&sum)
-				if err != nil {
-					log.WithError(err).Warn("failed to marshal registry image summary during restore")
-					continue
-				}
-				if sErr = cluster.Put(sKey, vSummary); sErr != nil {
-					// Roll back the report; it may be chunked, so delete the whole tree.
-					if err := deleteReport(vKey); err != nil {
-						log.WithError(err).Warn("failed to delete registry image data key during restore")
-					}
-					log.WithFields(log.Fields{"error": sErr}).Error("Failed to restore summary to cluster")
-				} else {
-					restored++
-				}
+				restored++
 			}
 		} else {
 			log.WithFields(log.Fields{"error": vErr, "path": rptFile}).Error("Failed to read report")
