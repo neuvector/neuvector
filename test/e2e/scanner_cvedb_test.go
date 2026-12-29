@@ -7,8 +7,10 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	api "github.com/neuvector/neuvector/controller/api"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
@@ -45,27 +47,26 @@ func getScannerCVEDBFeature() types.Feature {
 
 func assessScannerCVEDBRegistered(ctx context.Context, t *testing.T, _ *envconf.Config) context.Context {
 	t.Helper()
+	// Streaming and loading the initial CVE database can take longer than the shared timeout on CI runners.
+	const cvedbReadyTimeout = 7 * time.Minute
+
 	endpoint := getAPIEndpoint(ctx)
 	token := getNVToken(ctx)
 	httpClient := newNVHTTPClient()
 
-	require.Eventually(t, func() bool {
+	require.EventuallyWithT(t, func(poll *assert.CollectT) {
 		req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint+"/v1/scan/status", nil)
-		if err != nil {
-			return false
-		}
+		require.NoError(poll, err, "build scan status request")
 		req.Header.Set("X-Auth-Token", token)
 		resp, err := httpClient.Do(req)
-		if err != nil || resp.StatusCode != http.StatusOK {
-			return false
-		}
+		require.NoError(poll, err, "GET /v1/scan/status")
 		defer resp.Body.Close()
+		require.Equal(poll, http.StatusOK, resp.StatusCode, "GET /v1/scan/status")
 		var data api.RESTScanStatusData
-		if err := json.NewDecoder(resp.Body).Decode(&data); err != nil {
-			return false
-		}
-		return data.Status != nil && data.Status.CVEDBVersion != ""
-	}, assessTimeout, retryInterval, "scanner CVEDB version not populated in /v1/scan/status after %s", assessTimeout)
+		require.NoError(poll, json.NewDecoder(resp.Body).Decode(&data), "decode scan status")
+		require.NotNil(poll, data.Status, "scan status is missing")
+		require.NotEmpty(poll, data.Status.CVEDBVersion, "scanner CVEDB version is empty")
+	}, cvedbReadyTimeout, retryInterval, "scanner CVEDB version not populated in /v1/scan/status after %s", cvedbReadyTimeout)
 
 	return ctx
 }
