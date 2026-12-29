@@ -2958,6 +2958,7 @@ func workFedScanData(cachedScanResultHash map[string]map[string]string, respTo *
 			if scanResult == nil || scanResult.Summary == nil || scanResult.Report == nil {
 				// an older master cluster can send a summary without its report
 				log.WithFields(log.Fields{"registry": regName, "image": imageID}).Warn("Skip incomplete scan result")
+				storeErr = fmt.Errorf("incomplete scan result for registry %q image %q", regName, imageID)
 				continue
 			}
 			if cachedHash, ok := cachedImagesHash[imageID]; !ok || cachedHash != scanResult.Hash {
