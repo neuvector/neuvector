@@ -2303,10 +2303,13 @@ func (m clusterHelper) UpdateRegistryImageTags(name, id, fedRole string, expecte
 		return err
 	}
 	if err := kvPutRev(share.CLUSRegistryImageStateKey(name, id), value, rev); err != nil {
-		if errors.Is(err, cluster.ErrPutCAS) {
-			return ErrScanReportSuperseded
+		current, _, readErr := kvGetRev(share.CLUSRegistryImageStateKey(name, id))
+		if readErr != nil || !bytes.Equal(current, value) {
+			if errors.Is(err, cluster.ErrPutCAS) {
+				return ErrScanReportSuperseded
+			}
+			return err
 		}
-		return err
 	}
 	if updated.Status == api.ScanStatusFinished {
 		if fedRole == api.FedRoleMaster && updated.Result == share.ScanErrorCode_ScanErrNone {
