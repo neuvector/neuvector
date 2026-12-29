@@ -560,6 +560,7 @@ func initTest() {
 	router.POST("/v1/group", handlerGroupCreate)
 	router.PATCH("/v1/group/:name", handlerGroupConfig)
 	router.DELETE("/v1/group/:name", handlerGroupDelete)
+	router.POST("/v1/file/group", handlerGroupCfgExport)
 
 	router.GET("/v1/file_monitor/:name", handlerFileMonitorShow)
 	router.GET("/v1/process_profile/:name", handlerProcessProfileShow)

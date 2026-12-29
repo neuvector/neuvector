@@ -4235,6 +4235,7 @@ func handlerGroupCfgExport(w http.ResponseWriter, r *http.Request, ps httprouter
 			Kind:       resource.NvListKind,
 			APIVersion: apiVersion,
 		},
+		Items: make([]resource.NvGroupDefinition, 0), // kubectl rejects "items: null"
 	}
 
 	// do not support mixed export of fed/local groups. groups do not qualify scope are filtered out.
@@ -4425,7 +4426,7 @@ func handlerGroupCfgExport(w http.ResponseWriter, r *http.Request, ps httprouter
 						eCount = eCount + 1
 					}
 				}
-				if rconf.UseNameReferral && nvGroupDefCfg.Name != "" && !isDefaultGroup(nvGroupDefCfg.Name) &&
+				if rconf.UseNameReferral && nvGroupDefCfg.Name != "" && !isReservedNvGroupDefName(nvGroupDefCfg.Name) &&
 					!nvGrpDefSet.Contains(nvGroupDefCfg.Name) {
 					nvGrpDefItem.Name = nvGroupDefCfg.Name
 					nvGrpDefItem.Spec.Selector.Name = nvGroupDefCfg.Name
