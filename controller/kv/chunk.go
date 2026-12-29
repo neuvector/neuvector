@@ -161,18 +161,19 @@ var reportSleep = time.Sleep
 // reportSave publishes one image's summary and gzipped report.
 type reportSave struct {
 	reportPair
-	gz      []byte
-	prevGen string   // generation the stored pointer used when the save began
-	started bool     // the revisions are read
-	tried   [][]byte // roots this save tried to publish
+	gz          []byte
+	prevGen     string // generation the stored pointer used when the save began
+	expectedRev *uint64
+	started     bool     // the revisions are read
+	tried       [][]byte // roots this save tried to publish
 }
 
 // putReportPair publishes sum at stateKey and the gzipped report gz at dataKey
 // in one transaction, so readers see the previous pair or this one, never a
 // mix. Every attempt checks the revisions read before the first one, and the
 // lock when not nil: a save never overwrites a pair it didn't start from.
-func putReportPair(stateKey, dataKey string, sum, gz []byte, lock cluster.LockInterface) error {
-	s := reportSave{reportPair: reportPair{stateKey: stateKey, dataKey: dataKey, sum: sum, lock: lock}, gz: gz}
+func putReportPair(stateKey, dataKey string, sum, gz []byte, lock cluster.LockInterface, rev *uint64) error {
+	s := reportSave{reportPair: reportPair{stateKey: stateKey, dataKey: dataKey, sum: sum, lock: lock}, gz: gz, expectedRev: rev}
 	for i := 0; ; i++ {
 		err := s.attempt()
 		if err == nil || errors.Is(err, ErrScanReportSuperseded) || errors.Is(err, errReportPairTooBig) || i >= len(reportSaveBackoff) {
@@ -188,6 +189,9 @@ func (s *reportSave) attempt() error {
 		_, sumRev, err := kvGetRev(s.stateKey)
 		if err != nil && !errors.Is(err, cluster.ErrKeyNotFound) {
 			return fmt.Errorf("failed to read scan summary: %w", err)
+		}
+		if s.expectedRev != nil && sumRev != *s.expectedRev {
+			return ErrScanReportSuperseded
 		}
 		prevGen, dataRev, err := currentReportGen(s.dataKey)
 		if err != nil {

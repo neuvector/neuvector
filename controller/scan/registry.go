@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -591,6 +592,13 @@ func RegistryImageStateUpdate(name, id string, sum *share.CLUSRegistryImageSumma
 	rs.stateLock()
 	defer rs.stateUnlock()
 
+	if old := rs.summary[id]; old != nil {
+		for _, image := range old.Images {
+			if rs.image2ID[image] == id {
+				delete(rs.image2ID, image)
+			}
+		}
+	}
 	if sum != nil {
 		for _, image := range sum.Images {
 			rs.image2ID[image] = id
@@ -602,10 +610,6 @@ func RegistryImageStateUpdate(name, id string, sum *share.CLUSRegistryImageSumma
 			rs.cache[id] = c
 		}
 	} else if sum, ok := rs.summary[id]; ok {
-		for _, image := range sum.Images {
-			delete(rs.image2ID, image)
-		}
-
 		// delete records in database
 		if _, exist := rs.cache[id]; exist {
 			if err := db.DeleteAssetByID(db.AssetImage, id); err != nil {
@@ -969,7 +973,9 @@ func (rs *Registry) checkAndPutImageResult(sctx *scanContext, id string, result 
 		}
 	}
 
-	if sum, ok := rs.summary[id]; ok {
+	if previous, ok := rs.summary[id]; ok {
+		updated := *previous
+		sum := &updated
 		sum.ScannedAt = time.Now().UTC()
 
 		// handle sum for vuln scan
@@ -1086,15 +1092,16 @@ func (rs *Registry) checkAndPutImageResult(sctx *scanContext, id string, result 
 			// A failed save leaves the previous summary and report in place.
 			if err := clusHelper.PutRegistryImageSummaryAndReport(rs.config.Name, id, smd.fedRole, sum, report, nil); err != nil {
 				smd.scanLog.WithFields(log.Fields{"err": err}).Error("PutRegistryImageSummaryAndReport")
+			} else {
+				rs.summary[id] = sum
+				if len(rs.summary) > api.ScanPersistImageMax+scanPersistImageExtra {
+					rs.cleanupOldImages(nil)
+				}
 			}
-
-			if len(rs.summary) > api.ScanPersistImageMax+scanPersistImageExtra {
-				rs.cleanupOldImages(nil)
-			}
+		} else if err := clusHelper.PutRegistryImageSummary(rs.config.Name, id, sum); err != nil {
+			smd.scanLog.WithFields(log.Fields{"err": err}).Error("PutRegistryImageSummary")
 		} else {
-			if err := clusHelper.PutRegistryImageSummary(rs.config.Name, id, sum); err != nil {
-				smd.scanLog.WithFields(log.Fields{"err": err}).Error("PutRegistryImageSummary")
-			}
+			rs.summary[id] = sum
 		}
 	}
 
@@ -1199,15 +1206,28 @@ func (rs *Registry) imageScanDelete(img *share.CLUSImage) {
 	for _, sum := range rs.summary {
 		for i, e := range sum.Images {
 			if img.Domain == e.Domain && img.Repo == e.Repo && img.Tag == e.Tag {
-				if len(sum.Images) == 1 {
-					rs.cleanupOneImage(sum, nil)
-					// rs.summary will be cleaned up when responding the key removal
-				} else {
-					sum.Images = append(sum.Images[:i], sum.Images[i+1:]...)
-				}
+				rs.removeImageTag(sum, i)
 				return
 			}
 		}
+	}
+}
+
+// Lock protected.
+func (rs *Registry) removeImageTag(sum *share.CLUSRegistryImageSummary, index int) {
+	if len(sum.Images) == 1 {
+		rs.cleanupOneImage(sum, nil)
+		return
+	}
+	updated := *sum
+	updated.Images = slices.Delete(slices.Clone(sum.Images), index, index+1)
+	if err := clusHelper.UpdateRegistryImageTags(rs.config.Name, sum.ImageID, smd.fedRole, sum, &updated); err != nil {
+		smd.scanLog.WithFields(log.Fields{"err": err}).Warn("UpdateRegistryImageTags")
+		return
+	}
+	rs.summary[sum.ImageID] = &updated
+	if image := sum.Images[index]; rs.image2ID[image] == sum.ImageID {
+		delete(rs.image2ID, image)
 	}
 }
 
@@ -1454,20 +1474,8 @@ func (rs *Registry) removeImageWithDifferentID(meta *imageMeta) {
 			// Found image name with different id, remove the old id->image map
 			if sum, ok := rs.summary[id]; ok {
 				smd.scanLog.WithFields(log.Fields{"id": id, "image": image.(share.CLUSImage)}).Debug("Remove obsolete image")
-				if l := len(sum.Images); l == 1 {
-					rs.cleanupOneImage(sum, nil)
-				} else {
-					for i, e := range sum.Images {
-						if e == image {
-							// Remove the old entry
-							sum.Images[i] = sum.Images[l-1]
-							sum.Images = sum.Images[:l-1]
-							if err := clusHelper.PutRegistryImageSummary(rs.config.Name, id, sum); err != nil {
-								smd.scanLog.WithFields(log.Fields{"err": err}).Error("PutRegistryImageSummary")
-							}
-							break
-						}
-					}
+				if i := slices.Index(sum.Images, image.(share.CLUSImage)); i >= 0 {
+					rs.removeImageTag(sum, i)
 				}
 			}
 

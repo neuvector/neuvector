@@ -186,7 +186,7 @@ func restoreToCluster(reg, fedRole string) string {
 			}
 			sKey := share.CLUSRegistryImageStateKey(reg, sum.ImageID)
 			vKey := share.CLUSRegistryImageDataKey(reg, sum.ImageID)
-			if err := putReportPair(sKey, vKey, vSummary, vReport, nil); err != nil {
+			if err := putReportPair(sKey, vKey, vSummary, vReport, nil, nil); err != nil {
 				log.WithFields(log.Fields{"error": err}).Error("Failed to restore scan result to cluster")
 			} else {
 				restored++

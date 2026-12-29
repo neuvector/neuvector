@@ -316,7 +316,7 @@ func TestReportSaveInlineOnlyWhenThePairFits(t *testing.T) {
 			cluster.KVTxnSizeMax = 4096
 			gz := fakeGz(c.size)
 
-			require.NoError(t, putReportPair(imgStateKey, imgDataKey, []byte(`{}`), gz, nil))
+			require.NoError(t, putReportPair(imgStateKey, imgDataKey, []byte(`{}`), gz, nil, nil))
 			assert.Equal(t, c.inline, isGzip(store[imgDataKey]))
 			got, err := getReport(imgDataKey)
 			require.NoError(t, err)
@@ -475,6 +475,63 @@ func TestDeleteSummaryAndReportKeepsSummaryWhenReportDeleteFails(t *testing.T) {
 	got, err := getReport(dataKey)
 	require.NoError(t, err)
 	require.NotEmpty(t, got, "a retained Finished summary must keep its report")
+}
+
+func TestRepoScanPublicationUsesMergedSummaryRevision(t *testing.T) {
+	withMemKV(t, 1024)
+	m := clusterHelper{}
+	require.NoError(t, saveTagged("first", false))
+	sum, rev, err := m.GetRegistryImageSummaryRev(testRegName, testImageID)
+	require.NoError(t, err)
+	require.Equal(t, "first", sum.Author)
+	require.NoError(t, saveTagged("second", false))
+	sum.Author = "stale merge"
+	err = m.PutRegistryImageSummaryAndReportRev(testRegName, testImageID, "", sum, &share.CLUSScanReport{}, nil, &rev)
+	require.ErrorIs(t, err, ErrScanReportSuperseded)
+	value, report, err := m.GetRegistryImageSummaryAndReport(testRegName, testImageID)
+	require.NoError(t, err)
+	require.Contains(t, string(value), `"author":"second"`)
+	require.Equal(t, "second", report.Repository)
+}
+
+func TestRegistryTagRemovalRejectsStaleCandidate(t *testing.T) {
+	withMemKV(t, 1024)
+	m := clusterHelper{}
+	old := &share.CLUSRegistryImageSummary{ImageID: testImageID, Author: "old", Images: []share.CLUSImage{{Tag: "first"}, {Tag: "second"}}}
+	newer := *old
+	newer.Author = "newer"
+	require.NoError(t, m.PutRegistryImageSummaryAndReport(testRegName, testImageID, "", &newer, &share.CLUSScanReport{}, nil))
+	updated := *old
+	updated.Images = old.Images[1:]
+	require.ErrorIs(t, m.UpdateRegistryImageTags(testRegName, testImageID, "", old, &updated), ErrScanReportSuperseded)
+	stored, _, err := m.GetRegistryImageSummaryRev(testRegName, testImageID)
+	require.NoError(t, err)
+	require.Equal(t, newer, *stored)
+
+	// Even a matching candidate can be superseded between the read and write.
+	put := kvPutRev
+	kvPutRev = func(key string, value []byte, rev uint64) error {
+		require.NoError(t, saveTagged("concurrent", false))
+		return put(key, value, rev)
+	}
+	updated.Author = newer.Author
+	require.ErrorIs(t, m.UpdateRegistryImageTags(testRegName, testImageID, "", stored, &updated), ErrScanReportSuperseded)
+	value, report, err := m.GetRegistryImageSummaryAndReport(testRegName, testImageID)
+	require.NoError(t, err)
+	require.Contains(t, string(value), `"author":"concurrent"`)
+	require.Equal(t, "concurrent", report.Repository)
+}
+
+func TestDeleteSummaryComparesTimestampInstants(t *testing.T) {
+	withMemKV(t, 1024)
+	sum := &share.CLUSRegistryImageSummary{ImageID: testImageID,
+		CreatedAt: time.Date(2026, 1, 1, 0, 0, 0, 0, time.FixedZone("UTC offset", 0))}
+	m := clusterHelper{}
+	require.NoError(t, m.PutRegistryImageSummaryAndReport(testRegName, testImageID, "", sum, &share.CLUSScanReport{}, nil))
+	stale := *sum
+	stale.CreatedAt = stale.CreatedAt.Add(time.Second)
+	require.ErrorIs(t, m.DeleteRegistryImageSummaryAndReport(testRegName, testImageID, "", &stale, nil), ErrScanReportSuperseded)
+	require.NoError(t, m.DeleteRegistryImageSummaryAndReport(testRegName, testImageID, "", sum, nil))
 }
 
 func TestDeleteSummaryAndReportDeletesBoth(t *testing.T) {

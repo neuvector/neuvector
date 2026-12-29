@@ -193,8 +193,10 @@ type ClusterHelper interface {
 	PutRegistryState(name string, state *share.CLUSRegistryState) error
 	GetRegistryState(name string) *share.CLUSRegistryState
 	PutRegistryImageSummary(name, id string, sum *share.CLUSRegistryImageSummary) error
-	GetRegistryImageSummary(name, id string) *share.CLUSRegistryImageSummary
+	GetRegistryImageSummaryRev(name, id string) (*share.CLUSRegistryImageSummary, uint64, error)
+	UpdateRegistryImageTags(name, id, fedRole string, expected, updated *share.CLUSRegistryImageSummary) error
 	PutRegistryImageSummaryAndReport(name, id, fedRole string, sum *share.CLUSRegistryImageSummary, report *share.CLUSScanReport, lock cluster.LockInterface) error
+	PutRegistryImageSummaryAndReportRev(name, id, fedRole string, sum *share.CLUSRegistryImageSummary, report *share.CLUSScanReport, lock cluster.LockInterface, rev *uint64) error
 	DeleteRegistryImageSummaryAndReport(name, id, fedRole string, expected *share.CLUSRegistryImageSummary, lock cluster.LockInterface) error
 	UpdateFedScanDataRevisions(regOp, scanDataOp, regName, id string) error
 	GetFedScanRevisions() (share.CLUSFedScanRevisions, uint64, error)
@@ -2271,14 +2273,52 @@ func (m clusterHelper) PutRegistryImageSummary(name, id string, sum *share.CLUSR
 	return cluster.Put(key, value)
 }
 
-func (m clusterHelper) GetRegistryImageSummary(name, id string) *share.CLUSRegistryImageSummary {
+func (m clusterHelper) GetRegistryImageSummaryRev(name, id string) (*share.CLUSRegistryImageSummary, uint64, error) {
 	key := share.CLUSRegistryImageStateKey(name, id)
-	if value, err := cluster.Get(key); err == nil && value != nil {
-		var summary share.CLUSRegistryImageSummary
-		if err := nvJsonUnmarshal(key, value, &summary); err != nil {
-			log.WithError(err).Warn("failed to unmarshal cluster value")
+	value, rev, err := kvGetRev(key)
+	if err != nil {
+		return nil, 0, err
+	}
+	var sum share.CLUSRegistryImageSummary
+	if err := nvJsonUnmarshal(key, value, &sum); err != nil {
+		return nil, 0, err
+	}
+	return &sum, rev, nil
+}
+
+// UpdateRegistryImageTags changes only the summary: the report still describes the same image.
+func (m clusterHelper) UpdateRegistryImageTags(name, id, fedRole string, expected, updated *share.CLUSRegistryImageSummary) error {
+	stored, rev, err := m.GetRegistryImageSummaryRev(name, id)
+	if errors.Is(err, cluster.ErrKeyNotFound) {
+		return ErrScanReportSuperseded
+	}
+	if err != nil {
+		return err
+	}
+	if !sameRegistryImageSummary(expected, stored) {
+		return ErrScanReportSuperseded
+	}
+	value, err := json.Marshal(updated)
+	if err != nil {
+		return err
+	}
+	if err := kvPutRev(share.CLUSRegistryImageStateKey(name, id), value, rev); err != nil {
+		if errors.Is(err, cluster.ErrPutCAS) {
+			return ErrScanReportSuperseded
 		}
-		return &summary
+		return err
+	}
+	if updated.Status == api.ScanStatusFinished {
+		if fedRole == api.FedRoleMaster && updated.Result == share.ScanErrorCode_ScanErrNone {
+			if err := m.UpdateFedScanDataRevisions("", resource.Update, name, id); err != nil {
+				log.WithError(err).Warn("Failed to update fed scan data revisions after tag removal")
+			}
+		}
+		if m.persist {
+			if err := writeRegistryImageSummary(name, id, value); err != nil {
+				log.WithError(err).Warn("failed to write registry image summary")
+			}
+		}
 	}
 	return nil
 }
@@ -2364,7 +2404,7 @@ func (m clusterHelper) DeleteRegistryImageSummaryAndReport(name, id, fedRole str
 		if err := json.Unmarshal(value, &stored); err != nil {
 			return err
 		}
-		if !reflect.DeepEqual(expected, &stored) {
+		if !sameRegistryImageSummary(expected, &stored) {
 			return ErrScanReportSuperseded
 		}
 	}
@@ -2394,9 +2434,23 @@ func (m clusterHelper) DeleteRegistryImageSummaryAndReport(name, id, fedRole str
 	return nil
 }
 
+func sameRegistryImageSummary(expected, stored *share.CLUSRegistryImageSummary) bool {
+	if !expected.ScannedAt.Equal(stored.ScannedAt) || !expected.CreatedAt.Equal(stored.CreatedAt) {
+		return false
+	}
+	value := *stored
+	value.ScannedAt, value.CreatedAt = expected.ScannedAt, expected.CreatedAt
+	return reflect.DeepEqual(expected, &value)
+}
+
 // PutRegistryImageSummaryAndReport publishes an image's summary and report
 // together. With a lock, they are published only while its session holds it.
 func (m clusterHelper) PutRegistryImageSummaryAndReport(name, id, fedRole string, sum *share.CLUSRegistryImageSummary, report *share.CLUSScanReport, lock cluster.LockInterface) error {
+	return m.PutRegistryImageSummaryAndReportRev(name, id, fedRole, sum, report, lock, nil)
+}
+
+// PutRegistryImageSummaryAndReportRev also requires the summary revision used by the caller, if supplied.
+func (m clusterHelper) PutRegistryImageSummaryAndReportRev(name, id, fedRole string, sum *share.CLUSRegistryImageSummary, report *share.CLUSScanReport, lock cluster.LockInterface, rev *uint64) error {
 	var buf bytes.Buffer
 	enc := gob.NewEncoder(&buf)
 	if err := enc.Encode(report); err != nil {
@@ -2408,7 +2462,7 @@ func (m clusterHelper) PutRegistryImageSummaryAndReport(name, id, fedRole string
 		return err
 	}
 	dataKey := share.CLUSRegistryImageDataKey(name, id)
-	if err := putReportPair(share.CLUSRegistryImageStateKey(name, id), dataKey, vSum, zbRpt, lock); err != nil {
+	if err := putReportPair(share.CLUSRegistryImageStateKey(name, id), dataKey, vSum, zbRpt, lock, rev); err != nil {
 		return fmt.Errorf("failed to store scan report: %w", err)
 	}
 
@@ -2709,17 +2763,7 @@ func (m clusterHelper) ReadScanReport(key string) (*share.CLUSScanReport, error)
 	if err := nvJsonUnmarshal(key, uzb, &report); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal scan report: %w", err)
 	}
-	log.WithFields(log.Fields{"key": key}).Debug("Convert json scan report")
-	var buf bytes.Buffer
-	enc := gob.NewEncoder(&buf)
-	if err := enc.Encode(&report); err != nil {
-		log.WithError(err).Warn("Failed to encode scan report for migration")
-	} else {
-		zb := utils.GzipBytes(buf.Bytes())
-		if err := cluster.PutQuiet(key, zb); err != nil {
-			log.WithError(err).Warn("Failed to store migrated scan report")
-		}
-	}
+	// Do not migrate on read: a newer summary and report may already be published.
 	return &report, nil
 }
 

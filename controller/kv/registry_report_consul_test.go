@@ -71,6 +71,32 @@ func TestRegistryReportConsul(t *testing.T) {
 		return []string{string(b)}
 	}
 
+	t.Run("legacy read cannot overwrite a newer report", func(t *testing.T) {
+		const id = "legacy"
+		stateKey, dataKey := keys(id)
+		require.NoError(t, cluster.PutQuiet(dataKey, utils.GzipBytes([]byte(`{"Repository":"legacy"}`))))
+		get := kvGet
+		t.Cleanup(func() { kvGet = get })
+		kvGet = func(key string) ([]byte, error) {
+			value, err := get(key)
+			if key == dataKey {
+				kvGet = get
+				sum := &share.CLUSRegistryImageSummary{ImageID: id, Author: "new"}
+				require.NoError(t, m.PutRegistryImageSummaryAndReport(reg, id, "", sum,
+					&share.CLUSScanReport{ScanResult: share.ScanResult{Repository: "new"}}, nil))
+			}
+			return value, err
+		}
+
+		report, err := m.ReadScanReport(dataKey)
+		require.NoError(t, err)
+		require.Equal(t, "legacy", report.Repository)
+		require.Contains(t, pair(stateKey, dataKey)[0], `"author":"new"`)
+		report, err = m.ReadScanReport(dataKey)
+		require.NoError(t, err)
+		require.Equal(t, "new", report.Repository)
+	})
+
 	t.Run("lost lock keeps the published pair", func(t *testing.T) {
 		id := "lost"
 		stateKey, dataKey := keys(id)
@@ -121,7 +147,9 @@ func TestRegistryReportConsul(t *testing.T) {
 		report.Cmds = payload(600 * 1024)
 		require.ErrorIs(t, m.PutRegistryImageSummaryAndReport(reg, id, "", sum, report, stale), ErrScanReportSuperseded)
 
-		require.Equal(t, "holder", m.GetRegistryImageSummary(reg, id).Author)
+		gotSummary, _, err := m.GetRegistryImageSummaryRev(reg, id)
+		require.NoError(t, err)
+		require.Equal(t, "holder", gotSummary.Author)
 		require.Equal(t, "holder", decodeStoredReport(t, dataKey).Repository)
 		gen, _, err := currentReportGen(dataKey)
 		require.NoError(t, err)
@@ -157,13 +185,13 @@ func TestRegistryReportConsul(t *testing.T) {
 		t.Logf("inline limit with %d+%d-byte keys and a %d-byte summary: %d bytes", len(stateKey), len(dataKey), len(sum), limit)
 
 		inline := fakeGz(limit)
-		require.NoError(t, putReportPair(stateKey, dataKey, sum, inline, nil), "Consul must accept the largest inline pair")
+		require.NoError(t, putReportPair(stateKey, dataKey, sum, inline, nil, nil), "Consul must accept the largest inline pair")
 		root, err := cluster.Get(dataKey)
 		require.NoError(t, err)
 		require.Equal(t, inline, root)
 
 		chunked := fakeGz(limit + 1)
-		require.NoError(t, putReportPair(stateKey, dataKey, sum, chunked, nil))
+		require.NoError(t, putReportPair(stateKey, dataKey, sum, chunked, nil, nil))
 		gen, _, err := currentReportGen(dataKey)
 		require.NoError(t, err)
 		require.NotEmpty(t, gen)
@@ -185,8 +213,8 @@ func TestRegistryReportConsul(t *testing.T) {
 		_, oldStateRev, err := cluster.GetRev(stateKey)
 		require.NoError(t, err)
 		require.ErrorIs(t, deleteImageKeys(stateKey, oldStateRev, dataKey, oldDataRev+1, oldGen, nil), ErrScanReportSuperseded)
-		gotSummary := m.GetRegistryImageSummary(reg, id)
-		require.NotNil(t, gotSummary)
+		gotSummary, _, err := m.GetRegistryImageSummaryRev(reg, id)
+		require.NoError(t, err)
 		require.Equal(t, "old", gotSummary.Author)
 		require.Equal(t, "old", decodeStoredReport(t, dataKey).Repository)
 
@@ -205,8 +233,8 @@ func TestRegistryReportConsul(t *testing.T) {
 		kvDeleteImage = deleteKeys
 		// A fresh revision read is unsafe too if the original selection is stale.
 		require.ErrorIs(t, m.DeleteRegistryImageSummaryAndReport(reg, id, "", oldSum, nil), ErrScanReportSuperseded)
-		gotSummary = m.GetRegistryImageSummary(reg, id)
-		require.NotNil(t, gotSummary)
+		gotSummary, _, err = m.GetRegistryImageSummaryRev(reg, id)
+		require.NoError(t, err)
 		require.Equal(t, "successor", gotSummary.Author)
 		require.Equal(t, "successor", decodeStoredReport(t, dataKey).Repository)
 		gen, dataRev, err := currentReportGen(dataKey)
@@ -246,8 +274,8 @@ func TestRegistryReportConsul(t *testing.T) {
 		// The stale worker only now reads its initial summary revision.
 		sum, report := taggedPair("stale", false)
 		require.ErrorIs(t, m.PutRegistryImageSummaryAndReport(reg, id, "", sum, report, stale), ErrScanReportSuperseded)
-		gotSummary := m.GetRegistryImageSummary(reg, id)
-		require.NotNil(t, gotSummary)
+		gotSummary, _, err := m.GetRegistryImageSummaryRev(reg, id)
+		require.NoError(t, err)
 		require.Equal(t, "holder", gotSummary.Author)
 		require.Equal(t, "holder", decodeStoredReport(t, dataKey).Repository)
 	})

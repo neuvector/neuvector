@@ -882,11 +882,11 @@ func (t *ClusterTransact) FitsAtomic() bool {
 // A false result with no error means Consul rejected the transaction. A transaction whose
 // response was lost is sent again, so a rejection does not prove that nothing was applied.
 func (t *ClusterTransact) ApplyAtomic() (bool, error) {
-	if len(t.entries) == 0 {
-		return true, nil
-	}
 	if !t.FitsAtomic() {
 		return false, errors.New("atomic KV transaction exceeds Consul request limits")
+	}
+	if len(t.entries) == 0 {
+		return true, nil
 	}
 	for _, e := range t.entries {
 		if e.verb == clusterTransactCheckSession && e.session == "" {

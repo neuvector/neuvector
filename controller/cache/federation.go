@@ -826,6 +826,7 @@ func (m CacheMethod) GetFedScanResult(reqRegConfigRev uint64, reqScanResultHash 
 					if curHash != reqHash {
 						// 1-4-2. the image's scan result has been changed on master cluster
 						if !collectUpdatedScanResult(regName, imageID, curHash, updatedResults) {
+							resp.IncompleteScanResult = true
 							continue
 						}
 						collectedScanResults += 1
@@ -842,6 +843,7 @@ func (m CacheMethod) GetFedScanResult(reqRegConfigRev uint64, reqScanResultHash 
 				for imageID, curHash := range curImagesHash {
 					if _, ok := reqImagesHash[imageID]; !ok {
 						if !collectUpdatedScanResult(regName, imageID, curHash, updatedResults) {
+							resp.IncompleteScanResult = true
 							continue
 						}
 						collectedScanResults += 1
@@ -882,6 +884,7 @@ func (m CacheMethod) GetFedScanResult(reqRegConfigRev uint64, reqScanResultHash 
 					updatedResults := make(map[string]*api.RESTFedImageScanResult, _maxScanResultCount) // image id : scan result
 					for imageID, currHash := range curImagesHash {
 						if !collectUpdatedScanResult(regName, imageID, currHash, updatedResults) {
+							resp.IncompleteScanResult = true
 							continue
 						}
 						collectedScanResults += 1

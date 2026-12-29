@@ -3329,6 +3329,10 @@ func pollFedScanData(cachedRegConfigRev *uint64, cachedScanResultHash map[string
 						*cachedRegConfigRev = respTo.RegistryCfg.Revision
 					}
 				}
+				if respTo.IncompleteScanResult {
+					// The readable results were applied; retry skipped results next session.
+					return 0, updated, deleted, delRegs, true
+				}
 			} else {
 				log.WithFields(log.Fields{"result": respTo.Result, "statusCode": statusCode, "proxyUsed": proxyUsed}).Error("Request failed")
 				return 0, updated, deleted, delRegs, true

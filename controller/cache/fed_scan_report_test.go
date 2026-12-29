@@ -3,6 +3,7 @@ package cache
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -54,9 +55,24 @@ func TestFedScanResultQuotaSkipsUnreadableReports(t *testing.T) {
 	fedScanResultHash = map[string]map[string]string{reg: hashes}
 	defer func() { fedScanResultHash = origHash }()
 
-	resp, _ := cacher.GetFedScanResult(0, map[string]map[string]string{}, nil, nil, utils.NewSet(reg))
-	require.Contains(t, resp.ScanResultData.UpdatedScanResults[reg], "good",
-		"unreadable reports must not use up the per-poll quota")
+	known := maps.Clone(hashes)
+	known["unreadable1"], known["good"] = "old", "old"
+	for _, tc := range []struct {
+		name string
+		hash map[string]map[string]string
+	}{
+		{name: "new registry"},
+		{name: "new images", hash: map[string]map[string]string{reg: {}}},
+		{name: "updated images", hash: map[string]map[string]string{reg: known}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			resp, _ := cacher.GetFedScanResult(0, tc.hash, nil, nil, utils.NewSet(reg))
+			require.Contains(t, resp.ScanResultData.UpdatedScanResults[reg], "good",
+				"unreadable reports must not use up the per-poll quota")
+			require.True(t, resp.IncompleteScanResult, "a skipped report must leave the poll incomplete")
+			require.False(t, resp.HasMoreScanResult, "a skipped report must not throttle the poll")
+		})
+	}
 }
 
 // setupFedScanMaster makes this a master cluster with a mock KV and an empty

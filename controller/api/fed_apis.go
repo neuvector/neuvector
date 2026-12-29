@@ -258,13 +258,14 @@ type RESTPollFedScanDataReq struct {
 }
 
 type RESTPollFedScanDataResp struct {
-	Result             int                          `json:"result"`                 // value: _fedSuccess/....
-	PollInterval       uint32                       `json:"poll_interval"`          // in minute
-	RegistryCfg        *share.CLUSFedRegistriesData `json:"registry_cfg,omitempty"` // all fed registry' settings if there is any change since last polling
-	ScanResultData     RESTFedScanResultData        `json:"scan_result_data"`       // (partial) updated/deleted scan result of the requested fed registry/repo
-	HasMoreScanResult  bool                         `json:"has_more_scan_reresult"` // (bandwidth consideration) true when master cluster returns partial scan result in ScanResultData for instructing managed clusters to keep polling.
-	ThrottleTime       int64                        `json:"throttle_time"`          // in ms. decided by master cluster
-	DeployRepoScanData bool                         `json:"deploy_repo_scan_data"`  // for informing whether master cluster deploys repo scan data to managed clusters
+	Result               int                          `json:"result"`                           // value: _fedSuccess/....
+	PollInterval         uint32                       `json:"poll_interval"`                    // in minute
+	RegistryCfg          *share.CLUSFedRegistriesData `json:"registry_cfg,omitempty"`           // all fed registry' settings if there is any change since last polling
+	ScanResultData       RESTFedScanResultData        `json:"scan_result_data"`                 // (partial) updated/deleted scan result of the requested fed registry/repo
+	HasMoreScanResult    bool                         `json:"has_more_scan_reresult"`           // (bandwidth consideration) true when master cluster returns partial scan result in ScanResultData for instructing managed clusters to keep polling.
+	IncompleteScanResult bool                         `json:"incomplete_scan_result,omitempty"` // retry skipped reports in the next polling session
+	ThrottleTime         int64                        `json:"throttle_time"`                    // in ms. decided by master cluster
+	DeployRepoScanData   bool                         `json:"deploy_repo_scan_data"`            // for informing whether master cluster deploys repo scan data to managed clusters
 }
 
 type RESTFedView struct {

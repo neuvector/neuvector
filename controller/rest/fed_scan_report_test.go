@@ -228,16 +228,18 @@ func (m *fedPollCluster) PutFedScanRevisions(revs *share.CLUSFedScanRevisions, r
 	return nil
 }
 
-// A page with a result that can't be stored ends the polling session: no more
-// pages are requested and no master revisions are saved, so the next session
-// asks again. The page's other results stay stored.
-func TestFedScanPollStopsOnStorageFailure(t *testing.T) {
+// Incomplete pages end the session without saving master revisions, so the
+// next session asks again. The page's other results stay stored.
+func TestFedScanPollStopsOnIncompletePage(t *testing.T) {
 	cases := []struct {
 		name                 string
 		failSave, failDelete string
+		masterSkipped, empty bool
 	}{
 		{name: "save fails", failSave: "img2"},
 		{name: "delete fails", failDelete: "img3"},
+		{name: "master skips one of several results", masterSkipped: true},
+		{name: "master skips all results", masterSkipped: true, empty: true},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -258,8 +260,12 @@ func TestFedScanPollStopsOnStorageFailure(t *testing.T) {
 						UpdatedScanResults: map[string]map[string]*api.RESTFedImageScanResult{"fed.reg": {"img1": result, "img2": result}},
 						DeletedScanResults: map[string][]string{"fed.reg": {"img3"}},
 					},
-					HasMoreScanResult: pages == 1,
-					ThrottleTime:      1,
+					HasMoreScanResult:    pages == 1 && !c.empty,
+					ThrottleTime:         1,
+					IncompleteScanResult: pages == 1 && c.masterSkipped,
+				}
+				if resp.IncompleteScanResult && c.empty {
+					resp.ScanResultData = api.RESTFedScanResultData{}
 				}
 				if err := gob.NewEncoder(w).Encode(&resp); err != nil {
 					w.WriteHeader(http.StatusInternalServerError)
@@ -279,9 +285,9 @@ func TestFedScanPollStopsOnStorageFailure(t *testing.T) {
 			masterRevs := api.RESTFedScanDataRevs{ScannedRegRevs: map[string]uint64{"fed.reg": 2}}
 
 			getFedRegScanData(false, share.CLUSFedSettings{}, masterRevs, 1)
-			require.Equal(t, 1, pages, "no page may be requested after a storage failure")
+			require.Equal(t, 1, pages, "no page may be requested after an incomplete result")
 			require.Empty(t, kvStore.saved, "the master's revisions must not be saved")
-			if c.failSave != "" {
+			if !c.empty {
 				require.Contains(t, mock.ScanSums, share.CLUSRegistryImageStateKey("fed.reg", "img1"), "the page's other results must stay stored")
 			}
 

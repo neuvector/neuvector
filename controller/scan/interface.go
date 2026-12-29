@@ -2,6 +2,7 @@ package scan
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"sort"
 	"strings"
@@ -15,6 +16,7 @@ import (
 	nvsysadmission "github.com/neuvector/neuvector/controller/nvk8sapi/nvvalidatewebhookcfg/admission"
 	"github.com/neuvector/neuvector/db"
 	"github.com/neuvector/neuvector/share"
+	"github.com/neuvector/neuvector/share/cluster"
 	"github.com/neuvector/neuvector/share/httptrace"
 	scanUtils "github.com/neuvector/neuvector/share/scan"
 	"github.com/neuvector/neuvector/share/utils"
@@ -333,17 +335,15 @@ func (m *scanMethod) StoreRepoScanResult(result *share.ScanResult) error {
 	}
 	defer clusHelper.ReleaseLock(lock)
 
-	var imgs []share.CLUSImage
-	var img share.CLUSImage
-
-	rs.stateLock()
-	if sum, ok := rs.summary[result.ImageID]; ok {
-		imgs = sum.Images
-	} else {
-		imgs = make([]share.CLUSImage, 0)
+	stored, rev, err := clusHelper.GetRegistryImageSummaryRev(common.RegistryRepoScanName, result.ImageID)
+	if err != nil && !errors.Is(err, cluster.ErrKeyNotFound) {
+		return fmt.Errorf("failed to read stored repo scan summary: %w", err)
 	}
-	rs.stateUnlock()
-
+	var imgs []share.CLUSImage
+	if stored != nil {
+		imgs = stored.Images
+	}
+	var img share.CLUSImage
 	if result.Registry == "" {
 		img = share.CLUSImage{Repo: result.Repository, Tag: result.Tag}
 	} else {
@@ -391,7 +391,7 @@ func (m *scanMethod) StoreRepoScanResult(result *share.ScanResult) error {
 		ScanResult: *result,
 	}
 
-	if err := clusHelper.PutRegistryImageSummaryAndReport(common.RegistryRepoScanName, result.ImageID, smd.fedRole, sum, &report, lock); err != nil {
+	if err := clusHelper.PutRegistryImageSummaryAndReportRev(common.RegistryRepoScanName, result.ImageID, smd.fedRole, sum, &report, lock, &rev); err != nil {
 		smd.scanLog.WithFields(log.Fields{"err": err}).Error()
 		return err
 	}

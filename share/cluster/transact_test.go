@@ -6,6 +6,14 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestApplyAtomicRejectsOnlyOversizedPut(t *testing.T) {
+	txn := Transact()
+	txn.PutQuiet("report", make([]byte, KVValueSizeMax))
+	ok, err := txn.ApplyAtomic()
+	require.Error(t, err)
+	require.False(t, ok)
+}
+
 func TestFitsAtomic(t *testing.T) {
 	small := Transact()
 	small.PutRev("k", make([]byte, 100), 0)

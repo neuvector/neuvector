@@ -56,9 +56,11 @@ func TestRegistryReportSaveFailureKeepsStoredPair(t *testing.T) {
 			m, rs, id := setupReportSaveFailure(t)
 			key := share.CLUSRegistryImageStateKey("reg", id)
 			stored := m.ScanSums[key]
+			prior := *rs.summary[id]
 
 			rs.checkAndPutImageResult(newTestScanContext(), id, result, scheduler.TaskActionDone)
 
+			require.Equal(t, prior, *rs.summary[id], "a failed publication must not change the local summary")
 			require.Same(t, stored, m.ScanSums[key])
 			require.Empty(t, stored.Status)
 			require.Equal(t, "previous", m.ScanRpts[share.CLUSRegistryImageDataKey("reg", id)].Namespace)
@@ -174,6 +176,41 @@ func TestRepoScanStoreRejectsInvalidImageID(t *testing.T) {
 			require.Empty(t, m.ScanSums, "nothing may be written")
 		})
 	}
+}
+
+func TestRepoScanStoreMergesTagsWithStoredSummary(t *testing.T) {
+	m := setupRepoScanStore(t)
+	first := sr1
+	require.NoError(t, smd.StoreRepoScanResult(&first))
+	// Another controller submits the same image under a new tag before its
+	// watcher has noticed the first submission.
+	delete(repoScanRegistry.summary, first.ImageID)
+	second := first
+	second.Tag = "latest"
+	require.NoError(t, smd.StoreRepoScanResult(&second))
+	key := share.CLUSRegistryImageStateKey(common.RegistryRepoScanName, first.ImageID)
+	require.Equal(t, []share.CLUSImage{{Repo: first.Repository, Tag: first.Tag}, {Repo: first.Repository, Tag: "latest"}}, m.ScanSums[key].Images)
+}
+
+func TestRegistryTagRemovalPersistsBeforeFinalDelete(t *testing.T) {
+	m, rs, id := setupReportSaveFailure(t)
+	m.PutRegistryReportErr = nil
+	first := share.CLUSImage{Repo: "repo", Tag: "first"}
+	last := share.CLUSImage{Repo: "repo", Tag: "last"}
+	prior := &share.CLUSRegistryImageSummary{ImageID: id, Status: api.ScanStatusFinished, Images: []share.CLUSImage{first, last}}
+	rs.summary[id] = prior
+	rs.image2ID[first], rs.image2ID[last] = id, id
+	require.NoError(t, m.PutRegistryImageSummaryAndReport("reg", id, "", prior, &share.CLUSScanReport{}, nil))
+	key := share.CLUSRegistryImageStateKey("reg", id)
+
+	rs.imageScanDelete(&first)
+	require.Equal(t, []share.CLUSImage{last}, m.ScanSums[key].Images)
+	require.NotContains(t, rs.image2ID, first)
+	require.Contains(t, m.ScanRpts, share.CLUSRegistryImageDataKey("reg", id))
+
+	rs.imageScanDelete(&last)
+	require.NotContains(t, m.ScanSums, key)
+	require.NotContains(t, m.ScanRpts, share.CLUSRegistryImageDataKey("reg", id))
 }
 
 func TestRepoScanStoreKeepsNewerCachedSummary(t *testing.T) {

@@ -144,7 +144,7 @@ func withMemKV(t *testing.T, sizeMax int) map[string][]byte {
 func putReport(key string, gz []byte) error {
 	stateKey := key + "#state"
 	defer func() { _ = kvDelete(stateKey) }()
-	return putReportPair(stateKey, key, []byte("{}"), gz, nil)
+	return putReportPair(stateKey, key, []byte("{}"), gz, nil, nil)
 }
 
 func storeKeys(store map[string][]byte) []string {
