@@ -351,6 +351,10 @@ var LogEventMap = map[share.TLogEvent]LogEventInfo{
 	share.CLUSEvDEKSeedUnavailable:          {api.EventNameDEKSeedUnavailable, api.EventCatConfig, api.LogLevelWARNING},
 	share.CLUSEvReEncryptWithDEK:            {api.EventNameReEncryptWithDEK, api.EventCatConfig, api.LogLevelINFO},
 	share.CLUSEvEncryptionSecretSet:         {api.EventNameEncryptionSecretSet, api.EventCatConfig, api.LogLevelNOTICE},
+	share.CLUSEvAuthUserCreated:             {api.EventNameAuthUserCreated, api.EventCatAuth, api.LogLevelNOTICE},
+	share.CLUSEvAuthUserDeleted:             {api.EventNameAuthUserDeleted, api.EventCatAuth, api.LogLevelNOTICE},
+	share.CLUSEvAuthUserRoleChanged:         {api.EventNameAuthUserRoleChanged, api.EventCatAuth, api.LogLevelNOTICE},
+	share.CLUSEvAuthUserPwdChanged:          {api.EventNameAuthUserPwdChanged, api.EventCatAuth, api.LogLevelNOTICE},
 }
 
 type LogIncidentInfo struct {
