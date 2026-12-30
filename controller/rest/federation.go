@@ -2899,15 +2899,17 @@ func workFedRules(fedSettings *api.RESTFedRulesSettings, fedRevs map[string]uint
 
 // only called by managed clusters.
 // cachedScanResultHash is updated & referenced by the following loops in the same polling session
-func workFedScanData(cachedScanResultHash map[string]map[string]string, respTo *api.RESTPollFedScanDataResp) (uint32, uint32, uint32) {
+// An error ends the polling session without saving the master's revisions, so the next session
+// requests the results again. Results stored before the error stay stored.
+func workFedScanData(cachedScanResultHash map[string]map[string]string, respTo *api.RESTPollFedScanDataResp) (uint32, uint32, uint32, error) {
 
 	var updated uint32
 	var deleted uint32
 	var delRegs uint32
-	var err error
+	var err, storeErr error
 	var lock cluster.LockInterface
 	if lock, err = lockClusKey(nil, share.CLUSLockFedScanDataKey); err != nil {
-		return updated, deleted, delRegs
+		return updated, deleted, delRegs, err
 	}
 	defer clusHelper.ReleaseLock(lock)
 
@@ -2933,11 +2935,12 @@ func workFedScanData(cachedScanResultHash map[string]map[string]string, respTo *
 			// 1-2. in this fed registry/repo, some images' scan result has been deleted on master cluster
 			for _, imageID := range imageIDs {
 				if _, ok := cachedImagesHash[imageID]; ok {
-					if err = clusHelper.DeleteRegistryImageSummaryAndReport(regName, imageID, api.FedRoleJoint); err == nil {
+					if err = clusHelper.DeleteRegistryImageSummaryAndReport(regName, imageID, api.FedRoleJoint, nil, lock); err == nil {
 						delete(cachedImagesHash, imageID)
 						deleted += 1
 					} else {
 						log.WithFields(log.Fields{"registry": regName, "image": imageID, "error": err}).Error("Failed to delete")
+						storeErr = err
 					}
 				}
 			}
@@ -2952,13 +2955,20 @@ func workFedScanData(cachedScanResultHash map[string]map[string]string, respTo *
 			cachedImagesHash = make(map[string]string, len(fedScanResults))
 		}
 		for imageID, scanResult := range fedScanResults {
+			if scanResult == nil || scanResult.Summary == nil || scanResult.Report == nil {
+				// an older master cluster can send a summary without its report
+				log.WithFields(log.Fields{"registry": regName, "image": imageID}).Warn("Skip incomplete scan result")
+				storeErr = fmt.Errorf("incomplete scan result for registry %q image %q", regName, imageID)
+				continue
+			}
 			if cachedHash, ok := cachedImagesHash[imageID]; !ok || cachedHash != scanResult.Hash {
 				// it's "scan result for a new image in fed registry/repo" or "different scan result for an image in fed registry/repo"
-				if err = clusHelper.PutRegistryImageSummaryAndReport(regName, imageID, api.FedRoleJoint, scanResult.Summary, scanResult.Report); err == nil {
+				if err = clusHelper.PutRegistryImageSummaryAndReport(regName, imageID, api.FedRoleJoint, scanResult.Summary, scanResult.Report, lock); err == nil {
 					cachedImagesHash[imageID] = scanResult.Hash
 					updated += 1
 				} else {
 					log.WithFields(log.Fields{"registry": regName, "image": imageID, "error": err}).Error("Failed to update")
+					storeErr = err
 				}
 			}
 		}
@@ -2976,7 +2986,7 @@ func workFedScanData(cachedScanResultHash map[string]map[string]string, respTo *
 		delete(cachedScanResultHash, regName)
 	}
 
-	return updated, deleted, delRegs
+	return updated, deleted, delRegs, storeErr
 }
 
 // return true when both maps have same content
@@ -3308,7 +3318,10 @@ func pollFedScanData(cachedRegConfigRev *uint64, cachedScanResultHash map[string
 					for _, regName := range respTo.ScanResultData.UpToDateRegs {
 						upToDateRegs.Add(regName)
 					}
-					updated, deleted, delRegs = workFedScanData(cachedScanResultHash, &respTo)
+					if updated, deleted, delRegs, err = workFedScanData(cachedScanResultHash, &respTo); err != nil {
+						// end this polling session without saving the master's revisions
+						return 0, updated, deleted, delRegs, true
+					}
 					if respTo.HasMoreScanResult {
 						// this is not the last request in this polling session yet
 						throttleTime = respTo.ThrottleTime
@@ -3316,6 +3329,10 @@ func pollFedScanData(cachedRegConfigRev *uint64, cachedScanResultHash map[string
 					if respTo.RegistryCfg != nil {
 						*cachedRegConfigRev = respTo.RegistryCfg.Revision
 					}
+				}
+				if respTo.IncompleteScanResult {
+					// The readable results were applied; retry skipped results next session.
+					return 0, updated, deleted, delRegs, true
 				}
 			} else {
 				log.WithFields(log.Fields{"result": respTo.Result, "statusCode": statusCode, "proxyUsed": proxyUsed}).Error("Request failed")

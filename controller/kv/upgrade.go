@@ -1918,7 +1918,14 @@ func initFedScanRevKey() {
 				regName := share.CLUSKeyNthToken(key, 3)
 				if !strings.HasPrefix(regName, api.FederalGroupPrefix) {
 					continue
-				} else if currName == "" {
+				}
+				// Skip report chunk keys (scan/data/image/<reg>/<id>/<gen>/<n>).
+				// Revisions are change counters compared for equality; counting
+				// chunks would only cause one extra federation resync.
+				if len(strings.Split(key, "/")) > 5 {
+					continue
+				}
+				if currName == "" {
 					currName = regName
 					if currName != common.RegistryFedRepoScanName {
 						regConfigRev += 1

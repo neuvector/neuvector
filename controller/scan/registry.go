@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -15,6 +16,7 @@ import (
 	"github.com/neuvector/neuvector/controller/access"
 	"github.com/neuvector/neuvector/controller/api"
 	"github.com/neuvector/neuvector/controller/common"
+	"github.com/neuvector/neuvector/controller/kv"
 	"github.com/neuvector/neuvector/controller/scheduler"
 	"github.com/neuvector/neuvector/db"
 	"github.com/neuvector/neuvector/share"
@@ -33,6 +35,9 @@ const (
 	scanReqSafetyTimeOut = time.Minute * 30 // Should be longer than scanReqTimeout
 
 	scanPersistImageExtra = 32
+
+	// repoScanLockWait covers one report save, including its retries.
+	repoScanLockWait = time.Second * 20
 )
 
 type scanContext struct {
@@ -451,7 +456,9 @@ func RegistryStateUpdate(name string, state *share.CLUSRegistryState) {
 	}
 }
 
-func RegistryImageStateUpdate(name, id string, sum *share.CLUSRegistryImageSummary, calculateLayers bool, vpf scanUtils.VPFInterface) (
+// RegistryImageStateUpdate applies an image's stored summary and the report
+// published with it. The report is not changed.
+func RegistryImageStateUpdate(name, id string, sum *share.CLUSRegistryImageSummary, report *share.CLUSScanReport, calculateLayers bool, vpf scanUtils.VPFInterface) (
 	utils.Set, []string, []string, []string, []scanUtils.FixedVulInfo, []scanUtils.FixedVulInfo, map[string][]string, map[string][]string, map[string][]string) {
 
 	smd.scanLog.WithFields(log.Fields{"registry": name, "id": id}).Debug()
@@ -477,8 +484,7 @@ func RegistryImageStateUpdate(name, id string, sum *share.CLUSRegistryImageSumma
 	fixedHighsInfo := make([]scanUtils.FixedVulInfo, 0)     // fixed high vul info
 
 	if sum != nil && sum.Status == api.ScanStatusFinished {
-		key := share.CLUSRegistryImageDataKey(name, id)
-		if report := clusHelper.GetScanReport(key); report != nil {
+		if report != nil {
 			c = &imageInfoCache{}
 
 			// Filter the vulnerabilities
@@ -580,14 +586,19 @@ func RegistryImageStateUpdate(name, id string, sum *share.CLUSRegistryImageSumma
 			if err != nil {
 				log.WithError(err).Error("Failed to populate asset to db")
 			}
-			report.Vuls = nil
-			report.Modules = nil
 		}
 	}
 
 	rs.stateLock()
 	defer rs.stateUnlock()
 
+	if old := rs.summary[id]; old != nil {
+		for _, image := range old.Images {
+			if rs.image2ID[image] == id {
+				delete(rs.image2ID, image)
+			}
+		}
+	}
 	if sum != nil {
 		for _, image := range sum.Images {
 			rs.image2ID[image] = id
@@ -599,10 +610,6 @@ func RegistryImageStateUpdate(name, id string, sum *share.CLUSRegistryImageSumma
 			rs.cache[id] = c
 		}
 	} else if sum, ok := rs.summary[id]; ok {
-		for _, image := range sum.Images {
-			delete(rs.image2ID, image)
-		}
-
 		// delete records in database
 		if _, exist := rs.cache[id]; exist {
 			if err := db.DeleteAssetByID(db.AssetImage, id); err != nil {
@@ -966,7 +973,9 @@ func (rs *Registry) checkAndPutImageResult(sctx *scanContext, id string, result 
 		}
 	}
 
-	if sum, ok := rs.summary[id]; ok {
+	if previous, ok := rs.summary[id]; ok {
+		updated := *previous
+		sum := &updated
 		sum.ScannedAt = time.Now().UTC()
 
 		// handle sum for vuln scan
@@ -1029,10 +1038,11 @@ func (rs *Registry) checkAndPutImageResult(sctx *scanContext, id string, result 
 
 		scanReportKey := share.CLUSRegistryImageDataKey(rs.config.Name, id)
 		var previousReport *share.CLUSScanReport
+		var previousErr error
 		if !vulnResultUpdated || !signatureResultUpdated {
 			// we only have partial results, we'll need to fetch the previous scan result
 			// in order to merge the new partial scan results into it
-			previousReport = clusHelper.GetScanReport(scanReportKey)
+			previousReport, previousErr = clusHelper.ReadScanReport(scanReportKey)
 
 			// possible if image has never been vuln scanned
 			if previousReport == nil {
@@ -1061,18 +1071,37 @@ func (rs *Registry) checkAndPutImageResult(sctx *scanContext, id string, result 
 			report.SignatureInfo = previousReport.SignatureInfo
 		}
 
-		if vulnResultUpdated || signatureResultUpdated {
-			if err := clusHelper.PutRegistryImageSummaryAndReport(rs.config.Name, id, smd.fedRole, sum, report); err != nil {
-				smd.scanLog.WithFields(log.Fields{"err": err}).Error("PutRegistryImageSummaryAndReport")
+		// A previous report that can't be read must not be replaced by empty
+		// results: mark what can't be carried over, so it is scanned again.
+		if previousErr != nil {
+			smd.scanLog.WithFields(log.Fields{"err": previousErr}).Error("failed to read the previous scan report")
+			if !vulnResultUpdated {
+				// The vulnerabilities would be lost, so nothing is saved.
+				if result.ScanTypesRequested.Signature {
+					sum.SignatureStatus = api.ScanStatusFailed
+				}
+				if !result.ScanTypesRequested.Vulnerability {
+					sum.Status = api.ScanStatusFailed
+				}
+			} else if sum.SignatureDigest != "" {
+				sum.SignatureStatus = api.ScanStatusFailed
 			}
+		}
 
-			if len(rs.summary) > api.ScanPersistImageMax+scanPersistImageExtra {
-				rs.cleanupOldImages()
+		if vulnResultUpdated || (signatureResultUpdated && previousErr == nil) {
+			// A failed save leaves the previous summary and report in place.
+			if err := clusHelper.PutRegistryImageSummaryAndReport(rs.config.Name, id, smd.fedRole, sum, report, nil); err != nil {
+				smd.scanLog.WithFields(log.Fields{"err": err}).Error("PutRegistryImageSummaryAndReport")
+			} else {
+				rs.summary[id] = sum
+				if len(rs.summary) > api.ScanPersistImageMax+scanPersistImageExtra {
+					rs.cleanupOldImages(nil)
+				}
 			}
+		} else if err := clusHelper.PutRegistryImageSummary(rs.config.Name, id, sum); err != nil {
+			smd.scanLog.WithFields(log.Fields{"err": err}).Error("PutRegistryImageSummary")
 		} else {
-			if err := clusHelper.PutRegistryImageSummary(rs.config.Name, id, sum); err != nil {
-				smd.scanLog.WithFields(log.Fields{"err": err}).Error("PutRegistryImageSummary")
-			}
+			rs.summary[id] = sum
 		}
 	}
 
@@ -1177,15 +1206,28 @@ func (rs *Registry) imageScanDelete(img *share.CLUSImage) {
 	for _, sum := range rs.summary {
 		for i, e := range sum.Images {
 			if img.Domain == e.Domain && img.Repo == e.Repo && img.Tag == e.Tag {
-				if len(sum.Images) == 1 {
-					rs.cleanupOneImage(sum.ImageID)
-					// rs.summary will be cleaned up when responding the key removal
-				} else {
-					sum.Images = append(sum.Images[:i], sum.Images[i+1:]...)
-				}
+				rs.removeImageTag(sum, i)
 				return
 			}
 		}
+	}
+}
+
+// Lock protected.
+func (rs *Registry) removeImageTag(sum *share.CLUSRegistryImageSummary, index int) {
+	if len(sum.Images) == 1 {
+		rs.cleanupOneImage(sum, nil)
+		return
+	}
+	updated := *sum
+	updated.Images = slices.Delete(slices.Clone(sum.Images), index, index+1)
+	if err := clusHelper.UpdateRegistryImageTags(rs.config.Name, sum.ImageID, smd.fedRole, sum, &updated); err != nil {
+		smd.scanLog.WithFields(log.Fields{"err": err}).Warn("UpdateRegistryImageTags")
+		return
+	}
+	rs.summary[sum.ImageID] = &updated
+	if image := sum.Images[index]; rs.image2ID[image] == sum.ImageID {
+		delete(rs.image2ID, image)
 	}
 }
 
@@ -1390,7 +1432,7 @@ func (rs *Registry) cleanup() {
 
 // Lock protected,
 // Regularly remove old finished image and report from kv and pv
-func (rs *Registry) cleanupOldImages() {
+func (rs *Registry) cleanupOldImages(lock cluster.LockInterface) {
 	finished := make([]*share.CLUSRegistryImageSummary, 0)
 	for _, sum := range rs.summary {
 		if sum.Status == api.ScanStatusFinished {
@@ -1401,7 +1443,7 @@ func (rs *Registry) cleanupOldImages() {
 		sort.Slice(finished, func(i, j int) bool { return finished[i].ScannedAt.After(finished[j].ScannedAt) })
 		dels := finished[api.ScanPersistImageMax:]
 		for _, sum := range dels {
-			rs.cleanupOneImage(sum.ImageID)
+			rs.cleanupOneImage(sum, lock)
 			// rs.summary will be cleaned up when responding the key removal
 		}
 		log.WithFields(log.Fields{"count": len(dels)}).Info("Remove old images")
@@ -1409,8 +1451,8 @@ func (rs *Registry) cleanupOldImages() {
 }
 
 // Lock protected
-func (rs *Registry) cleanupOneImage(id string) {
-	if err := clusHelper.DeleteRegistryImageSummaryAndReport(rs.config.Name, id, smd.fedRole); err != nil {
+func (rs *Registry) cleanupOneImage(sum *share.CLUSRegistryImageSummary, lock cluster.LockInterface) {
+	if err := clusHelper.DeleteRegistryImageSummaryAndReport(rs.config.Name, sum.ImageID, smd.fedRole, sum, lock); err != nil && !errors.Is(err, kv.ErrScanReportSuperseded) {
 		smd.scanLog.WithFields(log.Fields{"err": err}).Error("DeleteRegistryImageSummaryAndReport")
 	}
 	// rs.summary will be cleaned up when responding the key removal
@@ -1418,9 +1460,9 @@ func (rs *Registry) cleanupOneImage(id string) {
 
 func (rs *Registry) cleanupImages(sctx *scanContext, imageMap map[string]utils.Set) {
 	// remove the out-of-date repository
-	for id := range rs.summary {
+	for id, sum := range rs.summary {
 		if _, ok := imageMap[id]; !ok {
-			rs.cleanupOneImage(id)
+			rs.cleanupOneImage(sum, nil)
 		}
 	}
 }
@@ -1432,20 +1474,8 @@ func (rs *Registry) removeImageWithDifferentID(meta *imageMeta) {
 			// Found image name with different id, remove the old id->image map
 			if sum, ok := rs.summary[id]; ok {
 				smd.scanLog.WithFields(log.Fields{"id": id, "image": image.(share.CLUSImage)}).Debug("Remove obsolete image")
-				if l := len(sum.Images); l == 1 {
-					rs.cleanupOneImage(id)
-				} else {
-					for i, e := range sum.Images {
-						if e == image {
-							// Remove the old entry
-							sum.Images[i] = sum.Images[l-1]
-							sum.Images = sum.Images[:l-1]
-							if err := clusHelper.PutRegistryImageSummary(rs.config.Name, id, sum); err != nil {
-								smd.scanLog.WithFields(log.Fields{"err": err}).Error("PutRegistryImageSummary")
-							}
-							break
-						}
-					}
+				if i := slices.Index(sum.Images, image.(share.CLUSImage)); i >= 0 {
+					rs.removeImageTag(sum, i)
 				}
 			}
 

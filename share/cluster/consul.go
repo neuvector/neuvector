@@ -583,6 +583,10 @@ func (l *lockMethod) Key() string {
 	return l.key
 }
 
+func (l *lockMethod) SessionID() string {
+	return l.lock.SessionID()
+}
+
 func (m *consulMethod) NewLock(key string, wait time.Duration, opts ...LockOptions) (LockInterface, error) {
 	c, err := m.getClient()
 	if err != nil {
@@ -844,6 +848,10 @@ func (m *consulMethod) Transact(entries []transactEntry) (bool, error) {
 			ops = append(ops, &api.KVTxnOp{Verb: api.KVCheckIndex, Key: e.key, Index: e.rev})
 		case clusterTransactDeleteTree:
 			ops = append(ops, &api.KVTxnOp{Verb: api.KVDeleteTree, Key: e.key})
+		case clusterTransactCheckSession:
+			ops = append(ops, &api.KVTxnOp{Verb: api.KVCheckSession, Key: e.key, Session: e.session})
+		case clusterTransactCheckNotExists:
+			ops = append(ops, &api.KVTxnOp{Verb: api.KVCheckNotExists, Key: e.key})
 		default:
 			return false, errors.New("Unsupported verb")
 		}

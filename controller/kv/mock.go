@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"sync"
 	"time"
 
@@ -27,6 +28,10 @@ func (l *mockLock) Unlock() error {
 
 func (l *mockLock) Key() string {
 	return ""
+}
+
+func (l *mockLock) SessionID() string {
+	return "mock"
 }
 
 // --
@@ -58,6 +63,22 @@ type MockCluster struct {
 
 	ScanSums map[string]*share.CLUSRegistryImageSummary
 	ScanRpts map[string]*share.CLUSScanReport
+	scanRevs map[string]uint64
+
+	// AcquireLockErr, when set, fails AcquireLock.
+	AcquireLockErr error
+
+	// PutRegistryReportErr, when set, fails PutRegistryImageSummaryAndReport without storing anything.
+	PutRegistryReportErr error
+
+	// GetScanReportErr, when set, makes every scan report unreadable.
+	GetScanReportErr error
+
+	// DeleteRegistryReportErr, when set, fails DeleteRegistryImageSummaryAndReport.
+	DeleteRegistryReportErr error
+
+	// PutRegistrySummaryErr, when set, fails PutRegistryImageSummary without storing anything.
+	PutRegistrySummaryErr error
 
 	DeletePolicyRuleCount uint
 
@@ -118,6 +139,9 @@ func (m *MockCluster) Init(rules []*share.CLUSPolicyRule, groups []*share.CLUSGr
 }
 
 func (m *MockCluster) AcquireLock(key string, wait time.Duration, opts ...cluster.LockOptions) (cluster.LockInterface, error) {
+	if m.AcquireLockErr != nil {
+		return nil, m.AcquireLockErr
+	}
 	return &mockLock{}, nil
 }
 
@@ -449,10 +473,55 @@ func (m *MockCluster) GetResponseRuleList(policyName string) []*share.CLUSRuleHe
 }
 
 func (m *MockCluster) PutRegistryImageSummary(name, id string, sum *share.CLUSRegistryImageSummary) error {
+	if m.PutRegistrySummaryErr != nil {
+		return m.PutRegistrySummaryErr
+	}
+	if m.ScanSums == nil {
+		m.ScanSums = make(map[string]*share.CLUSRegistryImageSummary)
+	}
+	if m.scanRevs == nil {
+		m.scanRevs = make(map[string]uint64)
+	}
+	key := share.CLUSRegistryImageStateKey(name, id)
+	// Store a copy, like the KV store: callers keep changing their summary.
+	c := *sum
+	c.Images = slices.Clone(sum.Images)
+	m.ScanSums[key] = &c
+	m.scanRevs[key]++
 	return nil
 }
 
-func (m *MockCluster) DeleteRegistryImageSummaryAndReport(name, id, fedRole string) error {
+func (m *MockCluster) GetRegistryImageSummaryRev(name, id string) (*share.CLUSRegistryImageSummary, uint64, error) {
+	key := share.CLUSRegistryImageStateKey(name, id)
+	if sum := m.ScanSums[key]; sum != nil {
+		c := *sum
+		c.Images = slices.Clone(sum.Images)
+		return &c, m.scanRevs[key], nil
+	}
+	return nil, 0, cluster.ErrKeyNotFound
+}
+
+func (m *MockCluster) UpdateRegistryImageTags(name, id, fedRole string, expected, updated *share.CLUSRegistryImageSummary) error {
+	if stored := m.ScanSums[share.CLUSRegistryImageStateKey(name, id)]; stored == nil || !sameRegistryImageSummary(expected, stored) {
+		return ErrScanReportSuperseded
+	}
+	return m.PutRegistryImageSummary(name, id, updated)
+}
+
+func (m *MockCluster) PutRegistryState(name string, state *share.CLUSRegistryState) error {
+	return nil
+}
+
+func (m *MockCluster) DeleteRegistryImageSummaryAndReport(name, id, fedRole string, expected *share.CLUSRegistryImageSummary, lock cluster.LockInterface) error {
+	if m.DeleteRegistryReportErr != nil {
+		return m.DeleteRegistryReportErr
+	}
+	key := share.CLUSRegistryImageStateKey(name, id)
+	if stored := m.ScanSums[key]; expected != nil && (stored == nil || !sameRegistryImageSummary(expected, stored)) {
+		return ErrScanReportSuperseded
+	}
+	delete(m.ScanSums, key)
+	delete(m.ScanRpts, share.CLUSRegistryImageDataKey(name, id))
 	return nil
 }
 
@@ -650,15 +719,59 @@ func (m *MockCluster) GetAllCustomCheckConfig() map[string]*share.CLUSCustomChec
 	return make(map[string]*share.CLUSCustomCheckGroup)
 }
 
-func (m *MockCluster) PutRegistryImageSummaryAndReport(name, id, fedRole string, sum *share.CLUSRegistryImageSummary, report *share.CLUSScanReport) error {
-	m.ScanSums[share.CLUSRegistryImageStateKey(name, id)] = sum
+func (m *MockCluster) PutRegistryImageSummaryAndReport(name, id, fedRole string, sum *share.CLUSRegistryImageSummary, report *share.CLUSScanReport, lock cluster.LockInterface) error {
+	return m.PutRegistryImageSummaryAndReportRev(name, id, fedRole, sum, report, lock, nil)
+}
+
+func (m *MockCluster) PutRegistryImageSummaryAndReportRev(name, id, fedRole string, sum *share.CLUSRegistryImageSummary, report *share.CLUSScanReport, lock cluster.LockInterface, rev *uint64) error {
+	if m.PutRegistryReportErr != nil {
+		return m.PutRegistryReportErr
+	}
+	if rev != nil {
+		var currentRev uint64
+		key := share.CLUSRegistryImageStateKey(name, id)
+		if m.ScanSums[key] != nil {
+			currentRev = m.scanRevs[key]
+		}
+		if *rev != currentRev {
+			return ErrScanReportSuperseded
+		}
+	}
+	if err := m.PutRegistryImageSummary(name, id, sum); err != nil {
+		return err
+	}
 	m.ScanRpts[share.CLUSRegistryImageDataKey(name, id)] = report
 	return nil
 }
 
+func (m *MockCluster) GetRegistryImageSummaryAndReport(name, id string) ([]byte, *share.CLUSScanReport, error) {
+	sum, ok := m.ScanSums[share.CLUSRegistryImageStateKey(name, id)]
+	if !ok {
+		return nil, nil, cluster.ErrKeyNotFound
+	}
+	report, err := m.ReadScanReport(share.CLUSRegistryImageDataKey(name, id))
+	if err != nil {
+		return nil, nil, err
+	}
+	value, err := json.Marshal(sum)
+	return value, report, err
+}
+
+func (m *MockCluster) ReadScanReport(key string) (*share.CLUSScanReport, error) {
+	if m.GetScanReportErr != nil {
+		return nil, m.GetScanReportErr
+	}
+	return m.GetScanReport(key), nil
+}
+
 func (m *MockCluster) GetScanReport(key string) *share.CLUSScanReport {
+	if m.GetScanReportErr != nil {
+		return nil
+	}
 	if rpt, ok := m.ScanRpts[key]; ok {
-		return rpt
+		// Return a copy, like decoding from KV: callers clear fields they consumed.
+		c := *rpt
+		return &c
 	} else {
 		return nil
 	}

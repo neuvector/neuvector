@@ -2,6 +2,7 @@ package scan
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"sort"
 	"strings"
@@ -15,6 +16,7 @@ import (
 	nvsysadmission "github.com/neuvector/neuvector/controller/nvk8sapi/nvvalidatewebhookcfg/admission"
 	"github.com/neuvector/neuvector/db"
 	"github.com/neuvector/neuvector/share"
+	"github.com/neuvector/neuvector/share/cluster"
 	"github.com/neuvector/neuvector/share/httptrace"
 	scanUtils "github.com/neuvector/neuvector/share/scan"
 	"github.com/neuvector/neuvector/share/utils"
@@ -316,19 +318,32 @@ func (m *scanMethod) StoreRepoScanResult(result *share.ScanResult) error {
 	// image does have the registry, the registry value in the admission control webhook call
 	// need to match.
 
+	// The image ID is one segment of the KV keys, and report chunks are stored
+	// below "<id>/". The REST handler checks it too, but gRPC submissions come
+	// here directly.
+	if result.ImageID == "" || strings.Contains(result.ImageID, "/") {
+		return fmt.Errorf("invalid image ID %q", result.ImageID)
+	}
+
 	rs := repoScanRegistry
 
-	var imgs []share.CLUSImage
-	var img share.CLUSImage
-
-	rs.stateLock()
-	if sum, ok := rs.summary[result.ImageID]; ok {
-		imgs = sum.Images
-	} else {
-		imgs = make([]share.CLUSImage, 0)
+	// Submissions can reach any controller. Serialize them cluster-wide: each
+	// one adds its tag to the image's stored tags.
+	lock, err := clusHelper.AcquireLock(share.CLUSLockRepoScanKey, repoScanLockWait)
+	if err != nil {
+		return err
 	}
-	rs.stateUnlock()
+	defer clusHelper.ReleaseLock(lock)
 
+	stored, rev, err := clusHelper.GetRegistryImageSummaryRev(common.RegistryRepoScanName, result.ImageID)
+	if err != nil && !errors.Is(err, cluster.ErrKeyNotFound) {
+		return fmt.Errorf("failed to read stored repo scan summary: %w", err)
+	}
+	var imgs []share.CLUSImage
+	if stored != nil {
+		imgs = stored.Images
+	}
+	var img share.CLUSImage
 	if result.Registry == "" {
 		img = share.CLUSImage{Repo: result.Repository, Tag: result.Tag}
 	} else {
@@ -370,19 +385,26 @@ func (m *scanMethod) StoreRepoScanResult(result *share.ScanResult) error {
 		sum.Verifiers = result.SignatureInfo.Verifiers
 	}
 	sum.RunAsRoot, _, _ = scanUtils.ParseImageCmds(result.Cmds)
-	rs.summary[result.ImageID] = sum
 
 	report := share.CLUSScanReport{
 		ScannedAt:  sum.ScannedAt,
 		ScanResult: *result,
 	}
 
-	if err := clusHelper.PutRegistryImageSummaryAndReport(common.RegistryRepoScanName, result.ImageID, smd.fedRole, sum, &report); err != nil {
+	if err := clusHelper.PutRegistryImageSummaryAndReportRev(common.RegistryRepoScanName, result.ImageID, smd.fedRole, sum, &report, lock, &rev); err != nil {
 		smd.scanLog.WithFields(log.Fields{"err": err}).Error()
+		return err
+	}
+
+	rs.stateLock()
+	defer rs.stateUnlock()
+	// The watcher may already have applied a newer summary.
+	if cur, ok := rs.summary[result.ImageID]; !ok || !cur.ScannedAt.After(sum.ScannedAt) {
+		rs.summary[result.ImageID] = sum
 	}
 
 	if len(rs.summary) > api.ScanPersistImageMax+scanPersistImageExtra {
-		rs.cleanupOldImages()
+		rs.cleanupOldImages(lock)
 	}
 
 	return nil
