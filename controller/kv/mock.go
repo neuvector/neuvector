@@ -136,6 +136,10 @@ func (m *MockCluster) GetFedMembership() *share.CLUSFedMembership {
 	return &m.FedMembership
 }
 
+func (m *MockCluster) GetFedMembershipWithError() (*share.CLUSFedMembership, error) {
+	return &m.FedMembership, nil
+}
+
 func (m *MockCluster) GetAllCustomRoles(acc *access.AccessControl) map[string]*share.CLUSUserRole {
 	return m.customrolesCluster
 }

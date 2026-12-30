@@ -181,9 +181,75 @@ var _clusterStatusMap = map[int]string{
 
 // var ibmSACfg share.CLUSIBMSAConfig
 
+const (
+	fedInitCfgSyncMaxAttempts = 8
+	fedInitCfgSyncRetryBase   = 5 * time.Second
+	fedInitCfgSyncRetryMax    = time.Minute
+)
+
+var (
+	_fedInitCfgSyncRunning uint32
+	_fedInitCfgSyncPending uint32
+
+	// overridable in unit tests
+	fedInitCfgSyncFunc      = syncFedMasterInitCfg
+	fedInitCfgSyncRetryWait = fedInitCfgSyncRetryBase
+)
+
+func isFedLeader() bool {
+	return atomic.LoadUint32(&_isLeader) == 1
+}
+
+// requestFedInitCfgSync records a sync request and starts a worker if none is running. A request that
+// arrives while a worker is finishing is kept as pending and picked up by that worker (or a new one),
+// so it is never dropped. At most one worker runs per process.
+func requestFedInitCfgSync() {
+	atomic.StoreUint32(&_fedInitCfgSyncPending, 1)
+	if atomic.CompareAndSwapUint32(&_fedInitCfgSyncRunning, 0, 1) {
+		go fedInitCfgSyncWorker()
+	}
+}
+
+func fedInitCfgSyncWorker() {
+	for {
+		for atomic.CompareAndSwapUint32(&_fedInitCfgSyncPending, 1, 0) {
+			syncFedMasterInitCfgWithRetry()
+		}
+		atomic.StoreUint32(&_fedInitCfgSyncRunning, 0)
+		// a request may have been recorded after the pending check but before running was cleared
+		if atomic.LoadUint32(&_fedInitCfgSyncPending) == 0 || !atomic.CompareAndSwapUint32(&_fedInitCfgSyncRunning, 0, 1) {
+			return
+		}
+	}
+}
+
+// syncFedMasterInitCfgWithRetry syncs fedinitcfg into membership, retrying with a bounded backoff until
+// it succeeds or this controller is no longer the leader.
+func syncFedMasterInitCfgWithRetry() {
+	delay := fedInitCfgSyncRetryWait
+	for attempt := 1; attempt <= fedInitCfgSyncMaxAttempts; attempt++ {
+		err := fedInitCfgSyncFunc()
+		if err == nil {
+			return
+		}
+		log.WithFields(log.Fields{"attempt": attempt, "error": err}).Error("failed to sync fedinitcfg into federation membership")
+		if attempt == fedInitCfgSyncMaxAttempts {
+			return
+		}
+		time.Sleep(delay)
+		if !isFedLeader() {
+			return
+		}
+		if delay *= 2; delay > fedInitCfgSyncRetryMax {
+			delay = fedInitCfgSyncRetryMax
+		}
+	}
+}
+
 func LeadChangeNotify(leader bool) {
 	log.WithFields(log.Fields{"isLeader": leader, "_isLeader": _isLeader}).Info()
 	if leader {
+		gainedLeader := atomic.LoadUint32(&_isLeader) == 0
 		if k8sPlatform {
 			if isOldLeader := atomic.LoadUint32(&_isLeader); isOldLeader == 0 && crdReqMgr != nil {
 				// this controller just gains leader role
@@ -191,6 +257,11 @@ func LeadChangeNotify(leader bool) {
 			}
 		}
 		atomic.StoreUint32(&_isLeader, 1)
+		if gainedLeader {
+			// covers both the leader's startup (main calls LeadChangeNotify on k8s) and a later leader change.
+			// for a new cluster the sync is a no-op or finds membership already matching after loadFedInitCfg.
+			requestFedInitCfgSync()
+		}
 		if k8sPlatform && leader {
 			k8sInfo := map[string]string{
 				resource.NvAdmSvcName: resource.NvAdmValidatingName,
