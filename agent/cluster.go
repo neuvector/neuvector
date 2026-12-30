@@ -702,7 +702,7 @@ func clusterRefreshContainers() error {
 
 	store := share.CLUSWorkloadHostStore(Host.ID)
 	keys, err := cluster.GetStoreKeys(store)
-	if err != nil {
+	if err != nil && !errors.Is(err, cluster.ErrEmptyStore) {
 		return fmt.Errorf("failed to get workload store keys: %w", err)
 	}
 	for _, key := range keys {
